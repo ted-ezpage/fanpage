@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>希望義工團 FB 貼文擷取測試站｜路線二：Meta Graph API 標準授權</title>
-  <meta name="description" content="採用標準 Facebook OAuth 2.0 授權流程的單檔靜態網頁：使用者授權登入後自動列出具權限之粉絲專頁，支援斷點續傳、自動去重、貼文分類與 JSON/CSV/圖片下載。" />
+  <title>希望義工團 FB 粉專貼文與圖片擷取工具</title>
+  <meta name="description" content="透過標準 Facebook OAuth 授權擷取粉絲專頁貼文、圖片、影片與互動數，支援自動去重、中斷續傳與 JSON/CSV 匯出。" />
   <style>
     :root {
       --bg: #f6f5f1;
@@ -21,7 +21,6 @@
       --fb: #1877f2;
       --fb-hover: #1464cc;
       --warm: #c25934;
-      --warm-soft: #fdf0eb;
       --ok: #15803d;
       --ok-soft: #e9f9ef;
       --warn: #b45309;
@@ -60,7 +59,7 @@
     }
 
     .topbar-inner {
-      max-width: 1200px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 14px 20px;
       display: flex;
@@ -70,12 +69,7 @@
       gap: 12px;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
+    .brand { display: flex; align-items: center; gap: 12px; }
     .brand-mark {
       width: 38px;
       height: 38px;
@@ -89,73 +83,32 @@
       flex-shrink: 0;
       box-shadow: var(--shadow-sm);
     }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { margin: 1px 0 0; font-size: 12px; color: var(--ink-muted); }
 
-    .brand h1 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-
-    .brand-sub {
-      margin: 1px 0 0;
+    .app-meta {
       font-size: 12px;
       color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
-
-    .mode-switch {
-      display: inline-flex;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 3px;
-      gap: 3px;
-    }
-
-    .mode-btn {
-      border: none;
-      background: transparent;
-      color: var(--ink-secondary);
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-
-    .mode-btn.active {
-      background: var(--surface);
-      color: var(--ink);
-      box-shadow: var(--shadow-sm);
-    }
-    .mode-btn.active[data-mode="demo"] { color: var(--warm); }
-    .mode-btn.active[data-mode="live"] { color: var(--fb); }
 
     .shell {
-      max-width: 1200px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 20px 20px 56px;
       display: grid;
-      grid-template-columns: 400px minmax(0, 1fr);
+      grid-template-columns: 380px minmax(0, 1fr);
       gap: 20px;
       align-items: start;
     }
 
-    @media (max-width: 980px) {
-      .shell {
-        grid-template-columns: 1fr;
-        padding: 14px 14px 40px;
-      }
+    @media (max-width: 940px) {
+      .shell { grid-template-columns: 1fr; padding: 14px 14px 40px; }
     }
 
-    .stack {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      min-width: 0;
-    }
-
+    .stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -163,7 +116,6 @@
       padding: 18px;
       box-shadow: var(--shadow-sm);
     }
-
     .panel-head {
       display: flex;
       align-items: center;
@@ -171,7 +123,6 @@
       gap: 10px;
       margin-bottom: 12px;
     }
-
     .panel-title {
       margin: 0;
       font-size: 15px;
@@ -180,7 +131,6 @@
       align-items: center;
       gap: 8px;
     }
-
     .step-badge {
       display: inline-grid;
       place-items: center;
@@ -201,36 +151,19 @@
       line-height: 1.5;
       border: 1px solid transparent;
     }
-    .notice-demo { background: var(--warm-soft); border-color: #f3cfc0; color: #7c2d12; }
     .notice-info { background: var(--accent-soft); border-color: #bce3df; color: #115e59; }
     .notice-ok { background: var(--ok-soft); border-color: #b8e8ca; color: #14532d; }
     .notice-warn { background: var(--warn-soft); border-color: #f5d89a; color: #854d0e; }
     .notice-err { background: var(--err-soft); border-color: #f5c2c2; color: #991b1b; }
 
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      margin-bottom: 11px;
-    }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
     .field:last-child { margin-bottom: 0; }
-
     .field label {
       font-size: 12px;
       font-weight: 600;
       color: var(--ink-secondary);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
     }
-
-    .field input[type="text"],
-    .field input[type="password"],
-    .field input[type="number"],
-    .field input[type="date"],
-    .field select,
-    .field textarea {
+    .field input[type="date"] {
       width: 100%;
       padding: 8px 10px;
       border: 1px solid var(--border-strong);
@@ -239,40 +172,15 @@
       color: var(--ink);
       font-size: 13px;
       font-family: inherit;
-      transition: border-color 0.15s, box-shadow 0.15s;
     }
-
-    .field input:focus,
-    .field select:focus,
-    .field textarea:focus {
+    .field input:focus {
       outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
     }
 
-    .field textarea {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11.5px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .input-with-btn {
-      display: flex;
-      gap: 6px;
-    }
-    .input-with-btn input { flex: 1; min-width: 0; }
-
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
     .btn {
       display: inline-flex;
@@ -306,22 +214,16 @@
 
     .btn-primary { background: var(--accent); color: #fff; }
     .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-
     .btn-warm { background: var(--warm); color: #fff; }
     .btn-warm:hover:not(:disabled) { background: #a54827; }
-
     .btn-dark { background: var(--ink); color: #fff; }
     .btn-dark:hover:not(:disabled) { background: #273647; }
-
     .btn-outline { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
     .btn-outline:hover:not(:disabled) { background: var(--surface-soft); }
-
     .btn-danger-soft { background: var(--err-soft); color: var(--err); }
     .btn-danger-soft:hover:not(:disabled) { background: #fbdcdc; }
-
     .flex-1 { flex: 1; }
 
-    /* OAuth User Card & Permissions */
     .auth-user-card {
       display: flex;
       align-items: center;
@@ -332,14 +234,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
     }
-
-    .auth-user-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
+    .auth-user-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .avatar {
       width: 38px;
       height: 38px;
@@ -354,13 +249,7 @@
       border: 1px solid var(--border);
     }
 
-    .perm-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-    }
-
+    .perm-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .perm-badge {
       font-size: 11.5px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -371,7 +260,6 @@
     .perm-badge.granted { background: var(--ok-soft); color: var(--ok); border: 1px solid #b8e8ca; }
     .perm-badge.declined { background: var(--warn-soft); color: var(--warn); border: 1px solid #f5d89a; }
 
-    /* Selectable Authorized Page Cards */
     .page-cards {
       display: flex;
       flex-direction: column;
@@ -380,7 +268,6 @@
       max-height: 290px;
       overflow-y: auto;
     }
-
     .page-card {
       border: 1.5px solid var(--border);
       border-radius: var(--radius-md);
@@ -395,18 +282,12 @@
       width: 100%;
       font-family: inherit;
     }
-
-    .page-card:hover {
-      border-color: var(--accent);
-      background: var(--surface-soft);
-    }
-
+    .page-card:hover { border-color: var(--accent); background: var(--surface-soft); }
     .page-card.selected {
       border-color: var(--accent);
       background: var(--accent-soft);
       box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
     }
-
     .page-card-avatar {
       width: 42px;
       height: 42px;
@@ -420,12 +301,7 @@
       color: var(--ink-secondary);
       border: 1px solid var(--border);
     }
-
-    .page-card-body {
-      min-width: 0;
-      flex: 1;
-    }
-
+    .page-card-body { min-width: 0; flex: 1; }
     .page-card-title {
       font-weight: 700;
       font-size: 13.5px;
@@ -435,21 +311,8 @@
       justify-content: space-between;
       gap: 6px;
     }
-
-    .page-card-meta {
-      font-size: 11.5px;
-      color: var(--ink-muted);
-      margin-top: 2px;
-      word-break: break-all;
-    }
-
-    .page-tasks {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-top: 5px;
-    }
-
+    .page-card-meta { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; word-break: break-all; }
+    .page-tasks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
     .task-chip {
       font-size: 10.5px;
       background: rgba(23, 33, 43, 0.06);
@@ -458,7 +321,6 @@
       border-radius: 4px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-
     .selected-pill {
       font-size: 11px;
       background: var(--accent);
@@ -468,17 +330,8 @@
       flex-shrink: 0;
     }
 
-    /* KPI Summary Strip */
-    .kpi-strip {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-    }
-
-    @media (max-width: 640px) {
-      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 640px) { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .kpi {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -486,7 +339,6 @@
       padding: 13px 14px;
       box-shadow: var(--shadow-sm);
     }
-
     .kpi-label { font-size: 12px; color: var(--ink-muted); }
     .kpi-num {
       font-size: 22px;
@@ -516,7 +368,6 @@
       align-items: center;
       gap: 8px;
     }
-
     .status-tag {
       display: inline-flex;
       align-items: center;
@@ -533,40 +384,20 @@
     .status-tag.completed { background: var(--accent-soft); color: var(--accent); }
     .status-tag.error { background: var(--err-soft); color: var(--err); }
 
-    .filter-toolbar {
+    .search-bar {
       display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
       margin-bottom: 12px;
     }
-
-    .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-    .pill {
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--ink-secondary);
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.14s;
-    }
-    .pill:hover { border-color: var(--accent); color: var(--accent); }
-    .pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .pill-cnt { font-size: 11px; opacity: 0.85; font-variant-numeric: tabular-nums; }
-
     .search-input {
-      padding: 7px 11px;
+      padding: 7px 12px;
       border: 1px solid var(--border-strong);
       border-radius: 999px;
       font-size: 13px;
-      width: 230px;
+      width: 260px;
       max-width: 100%;
     }
     .search-input:focus { outline: none; border-color: var(--accent); }
@@ -580,7 +411,6 @@
       transition: border-color 0.15s;
     }
     .post-card:hover { border-color: var(--border-strong); }
-
     .post-head {
       display: flex;
       flex-wrap: wrap;
@@ -591,25 +421,6 @@
       font-size: 12px;
       color: var(--ink-muted);
     }
-
-    .post-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .cat-tag {
-      background: var(--accent-soft);
-      color: var(--accent);
-      padding: 2px 8px;
-      border-radius: 5px;
-      font-weight: 700;
-      font-size: 12px;
-    }
-    .route-tag {
-      background: #f1f3f5;
-      color: var(--ink-secondary);
-      padding: 2px 7px;
-      border-radius: 5px;
-      font-size: 11px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-
     .post-body {
       margin: 0 0 10px;
       white-space: pre-wrap;
@@ -617,7 +428,6 @@
       color: var(--ink);
       font-size: 13.5px;
     }
-
     .thumb-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
     .thumb {
       width: 84px;
@@ -630,7 +440,6 @@
       transition: transform 0.15s;
     }
     .thumb:hover { transform: scale(1.03); }
-
     .post-foot {
       display: flex;
       flex-wrap: wrap;
@@ -642,28 +451,7 @@
       font-size: 12px;
       color: var(--ink-muted);
     }
-
     .metrics { display: flex; flex-wrap: wrap; gap: 12px; font-variant-numeric: tabular-nums; }
-
-    details.guide {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 10px 12px;
-      background: var(--surface-soft);
-    }
-    details.guide summary {
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 12.5px;
-      color: var(--ink-secondary);
-    }
-    details.guide ol {
-      margin: 8px 0 0;
-      padding-left: 18px;
-      font-size: 12.5px;
-      color: var(--ink-secondary);
-    }
-    details.guide li { margin-bottom: 5px; }
 
     code {
       background: #eeece6;
@@ -679,7 +467,7 @@
       color: #dbe4ee;
       border-radius: var(--radius-md);
       padding: 10px 12px;
-      height: 170px;
+      height: 220px;
       overflow-y: auto;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 11.5px;
@@ -708,7 +496,6 @@
       white-space: nowrap;
     }
     .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
-
     .tab-pane.hidden, .hidden { display: none !important; }
 
     .modal-backdrop {
@@ -767,95 +554,43 @@
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">希</div>
         <div>
-          <h1>希望義工團 FB 貼文擷取工具（路線二：標準 OAuth 授權）</h1>
-          <p class="brand-sub">使用者登入 Facebook 授權 → 自動帶出具權限粉專清單 → 一鍵擷取、續傳、去重與匯出</p>
+          <h1>希望義工團 FB 粉專貼文與圖片擷取工具</h1>
+          <p class="brand-sub">Meta Graph API 標準授權・全量回溯續傳・自動去重與 JSON／CSV 匯出</p>
         </div>
       </div>
-
-      <div class="mode-switch" role="tablist" aria-label="執行模式切換">
-        <button class="mode-btn active" data-mode="live" id="btnModeLive" role="tab" aria-selected="true">
-          正式 Facebook 授權
-        </button>
-        <button class="mode-btn" data-mode="demo" id="btnModeDemo" role="tab" aria-selected="false">
-          模擬授權測試（免 App ID）
-        </button>
+      <div class="app-meta">
+        <span>Meta App ID: <code>417424601324438</code></span>
       </div>
     </div>
   </header>
 
   <main class="shell">
-    <!-- Left Column: OAuth Authorization, Crawl Controls, Export -->
+    <!-- Left Column: 3 Simple Steps -->
     <div class="stack">
-      <!-- Step 1: Standard Facebook OAuth Flow -->
+      <!-- Step 1: Facebook OAuth Login & Page Picker -->
       <section class="panel">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="step-badge">1</span> Facebook 授權與粉專選擇</h2>
-          <select id="selApiVersion" aria-label="Graph API 版本" style="padding:4px 8px;border:1px solid var(--border-strong);border-radius:6px;font-size:12px;">
-            <option value="v25.0" selected>v25.0</option>
-            <option value="v27.0">v27.0</option>
-            <option value="v26.0">v26.0</option>
-            <option value="v24.0">v24.0</option>
-          </select>
+          <h2 class="panel-title"><span class="step-badge">1</span> Facebook 授權與選取粉專</h2>
         </div>
 
-        <!-- Demo mode notice -->
-        <div id="demoBanner" class="notice notice-demo hidden" style="margin-bottom:12px;">
-          <strong>模擬授權測試模式：</strong>無需設定 Meta App ID！點擊下方按鈕即可完整體驗「標準 OAuth 登入 → 檢查授權權限 → 自動列出粉專清單 → 選取粉專擷取與續傳」。
-        </div>
-
-        <!-- Warning when opened from file:// in Live Mode -->
         <div id="fileProtocolWarn" class="notice notice-warn hidden" style="margin-bottom:12px;">
-          <strong>提醒：</strong>目前以本機檔案（<code>file://</code>）開啟。Meta 標準 OAuth 登入必須部署在 <code>https://</code>（如 Cloudflare Pages／GitHub Pages）或 <code>http://localhost</code> 才能正常跳轉回呼；若只想先試用，請切換右上角<strong>「模擬授權測試」</strong>。
+          <strong>提醒：</strong>目前以本機檔案（<code>file://</code>）開啟，Meta OAuth 授權必須在 <code>https://</code>（如 Cloudflare Pages／GitHub Pages）或 <code>http://localhost</code> 網址下運作。
         </div>
 
-        <!-- Live Meta App ID setup (collapsible once configured or passed via ?app_id=...) -->
-        <div id="liveAppConfigBox">
-          <details class="guide" id="appConfigDetails" open style="margin-bottom:12px;">
-            <summary id="appConfigSummary">Meta 應用程式設定（管理員填一次即可產生免設定測試連結）</summary>
-            <div class="field mt-8">
-              <label for="inpAppId">
-                <span>Meta App ID（公開應用程式編號，免 App Secret）</span>
-              </label>
-              <div class="input-with-btn">
-                <input type="text" id="inpAppId" placeholder="例：1234567890123456" autocomplete="off" />
-                <button type="button" id="btnCopyShareLink" class="btn btn-outline btn-sm" title="複製含 App ID 的網址，測試者點開就免填 App ID">複製測試連結</button>
-              </div>
-            </div>
-            <div class="field">
-              <label for="inpConfigId">
-                <span>Facebook Login for Business Configuration ID（選填）</span>
-              </label>
-              <input type="text" id="inpConfigId" placeholder="一般 App 留空即可；若使用商業登入組態才填" autocomplete="off" />
-            </div>
-            <div class="field">
-              <label>
-                <span>本頁 OAuth 重新導向 URI（請貼到 Meta 後台）</span>
-                <button type="button" id="btnCopyRedirectUri" class="btn btn-outline btn-sm" style="padding:2px 7px;font-size:11px;">複製 URI</button>
-              </label>
-              <code id="txtRedirectUri" style="display:block;padding:6px 8px;"></code>
-            </div>
-            <ol>
-              <li>在 <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta for Developers</a> 開啟您的 App → <strong>Facebook 登入 → 設定</strong>。</li>
-              <li>開啟 <strong>用戶端 OAuth 登入</strong> 與 <strong>網頁 OAuth 登入</strong>，並將上方 <strong>重新導向 URI</strong> 加入「有效的 OAuth 重新導向 URI」。</li>
-              <li>填入 App ID 後可按「複製測試連結」分享給其他測試者，對方打開後只需點下方登入按鈕即可！</li>
-            </ol>
-          </details>
-        </div>
-
-        <!-- Primary Standard OAuth Login CTA (shown when not logged in) -->
+        <!-- Logged Out View -->
         <div id="authLoggedOutView">
           <button type="button" id="btnFbOauthLogin" class="btn btn-fb">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
             </svg>
-            <span id="btnFbOauthLabel">使用 Facebook 帳號授權登入</span>
+            <span>使用 Facebook 帳號授權登入</span>
           </button>
-          <p style="margin:8px 0 0;font-size:12px;color:var(--ink-muted);">
-            將請求唯讀權限：<code>pages_show_list</code>、<code>pages_read_engagement</code>、<code>pages_read_user_content</code>（僅讀取粉專貼文、圖片與互動數，不會代發任何貼文）。
+          <p style="margin:9px 0 0;font-size:12px;color:var(--ink-muted);">
+            登入並勾選您管理的粉絲專頁後，系統將自動載入粉專清單（僅請求唯讀權限：<code>pages_show_list</code>、<code>pages_read_engagement</code>、<code>pages_read_user_content</code>）。
           </p>
         </div>
 
-        <!-- Authorized State View (User Profile + Permissions + Auto-Fetched Pages List) -->
+        <!-- Logged In View -->
         <div id="authLoggedInView" class="hidden">
           <div class="auth-user-card">
             <div class="auth-user-left">
@@ -863,11 +598,11 @@
               <div id="authUserInitial" class="avatar">U</div>
               <div style="min-width:0;">
                 <div id="authUserName" style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">已授權使用者</div>
-                <div id="authSessionMeta" style="font-size:11.5px;color:var(--ink-muted);">已透過標準 OAuth 登入</div>
+                <div id="authSessionMeta" style="font-size:11.5px;color:var(--ink-muted);">已透過 Facebook OAuth 登入</div>
               </div>
             </div>
             <div class="btn-row" style="gap:5px;flex-shrink:0;">
-              <button type="button" id="btnReauthorize" class="btn btn-outline btn-sm" title="重新開啟 Facebook 授權視窗以新增或變更粉專">變更粉專</button>
+              <button type="button" id="btnReauthorize" class="btn btn-outline btn-sm">變更粉專</button>
               <button type="button" id="btnLogout" class="btn btn-danger-soft btn-sm">登出</button>
             </div>
           </div>
@@ -875,7 +610,7 @@
           <div class="perm-badges" id="permBadges"></div>
 
           <div class="panel-head mt-12" style="margin-bottom:4px;">
-            <span style="font-size:12.5px;font-weight:700;color:var(--ink-secondary);" id="pagesListTitle">已授權可擷取的粉絲專頁（點選以切換）</span>
+            <span style="font-size:12.5px;font-weight:700;color:var(--ink-secondary);">已授權的粉絲專頁（點選以切換）</span>
             <button type="button" id="btnRefreshPages" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px;">重新整理</button>
           </div>
 
@@ -883,67 +618,25 @@
         </div>
 
         <div id="authStatusNotice" class="notice hidden mt-8"></div>
-
-        <!-- Collapsed developer fallback -->
-        <details class="guide mt-12" id="manualFallbackDetails">
-          <summary>開發者備用：手動輸入 Page Access Token（一般使用者免填）</summary>
-          <div class="field mt-8">
-            <label for="inpManualPageId">粉專 ID 或使用者名稱</label>
-            <input type="text" id="inpManualPageId" value="TaiwanHope.org" />
-          </div>
-          <div class="field">
-            <label for="inpManualToken">Page Access Token</label>
-            <input type="password" id="inpManualToken" placeholder="貼上既有 Page Token" autocomplete="off" />
-          </div>
-          <button type="button" id="btnApplyManualToken" class="btn btn-outline btn-sm" style="width:100%;">驗證並套用手動 Token</button>
-        </details>
       </section>
 
-      <!-- Step 2: Crawl & Checkpoint Controls -->
+      <!-- Step 2: Date Range & Crawl Controls -->
       <section class="panel">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="step-badge">2</span> 擷取參數與中斷續傳</h2>
+          <h2 class="panel-title"><span class="step-badge">2</span> 選擇日期並開始擷取</h2>
         </div>
 
         <div id="selectedPageSummary" class="notice notice-info" style="margin-bottom:12px;">
-          尚未選取粉絲專頁 — 請先完成步驟 1 的 Facebook 授權並點選要擷取的粉專。
+          尚未選取粉絲專頁 — 請先完成步驟 1 的 Facebook 授權登入。
         </div>
 
         <div class="grid-2">
           <div class="field">
-            <label for="selEdge">API 端點</label>
-            <select id="selEdge">
-              <option value="posts" selected>posts（粉專自身貼文）</option>
-              <option value="feed">feed（全部動態牆）</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="selCrawlMode">執行模式</label>
-            <select id="selCrawlMode">
-              <option value="backfill" selected>全量回溯（支援續傳）</option>
-              <option value="incremental">增量更新（遇已存停止）</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="inpLimit">每頁筆數 (1-100)</label>
-            <input type="number" id="inpLimit" value="25" min="1" max="100" />
-          </div>
-          <div class="field">
-            <label for="inpMaxPages">單次最多幾頁 (0=不限)</label>
-            <input type="number" id="inpMaxPages" value="0" min="0" max="5000" />
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="inpSince">起始日期（選填）</label>
+            <label for="inpSince">起始時間（選填）</label>
             <input type="date" id="inpSince" />
           </div>
           <div class="field">
-            <label for="inpUntil">結束日期（選填）</label>
+            <label for="inpUntil">結束時間（選填）</label>
             <input type="date" id="inpUntil" />
           </div>
         </div>
@@ -969,7 +662,7 @@
       <!-- Step 3: Export & Image Downloads -->
       <section class="panel">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="step-badge">3</span> 匯出 JSON／CSV 與圖片下載</h2>
+          <h2 class="panel-title"><span class="step-badge">3</span> 匯出資料與圖片下載</h2>
         </div>
 
         <div class="btn-row">
@@ -987,7 +680,7 @@
         <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
 
         <div style="font-size:12.5px;font-weight:600;color:var(--ink-secondary);margin-bottom:8px;">
-          圖片批次下載（無需安裝 Python）
+          圖片批次下載（免安裝 Python）
         </div>
         <div class="btn-row">
           <button type="button" id="btnDownloadZip" class="btn btn-primary btn-sm flex-1">打包下載圖片 ZIP</button>
@@ -1002,19 +695,19 @@
         <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
 
         <div class="btn-row">
-          <button type="button" id="btnImportJson" class="btn btn-outline btn-sm flex-1">匯入／合併既有 JSON（可與路線一去重整併）</button>
+          <button type="button" id="btnImportJson" class="btn btn-outline btn-sm flex-1">匯入／合併既有 JSON（自動去重）</button>
           <input type="file" id="fileImportJson" accept=".json,application/json" class="hidden" />
         </div>
       </section>
     </div>
 
-    <!-- Right Column: KPIs, Posts List, Rules Editor, Logs -->
+    <!-- Right Column: KPIs, Posts List, Console Logs -->
     <div class="stack">
       <section class="kpi-strip" aria-label="擷取統計摘要">
         <div class="kpi">
           <div class="kpi-label">已收錄貼文（自動去重）</div>
           <div class="kpi-num" id="kpiTotalPosts">0</div>
-          <div class="kpi-sub" id="kpiRouteBreakdown">尚無資料</div>
+          <div class="kpi-sub" id="kpiPagesFetched">已擷取分頁：0 頁</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">圖片總數</div>
@@ -1024,46 +717,32 @@
         <div class="kpi">
           <div class="kpi-label">影片網址數</div>
           <div class="kpi-num" id="kpiTotalVideos">0</div>
-          <div class="kpi-sub">含 Reel 與影片貼文</div>
+          <div class="kpi-sub">含影片與 Reel</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">發布時間範圍</div>
           <div class="kpi-num" style="font-size:15px;margin-top:6px;" id="kpiDateRange">—</div>
-          <div class="kpi-sub" id="kpiPagesFetched">已擷取分頁：0 頁</div>
+          <div class="kpi-sub">台北時間 (+08:00)</div>
         </div>
       </section>
 
       <section class="panel">
         <div class="tabs" role="tablist">
-          <button class="tab-btn active" data-tab="posts" role="tab">貼文清單與分類篩選</button>
-          <button class="tab-btn" data-tab="rules" role="tab">自訂分類規則</button>
-          <button class="tab-btn" data-tab="logs" role="tab">OAuth 與 API 執行日誌</button>
+          <button class="tab-btn active" data-tab="posts" role="tab">貼文清單</button>
+          <button class="tab-btn" data-tab="logs" role="tab">API 執行日誌</button>
         </div>
 
         <div id="tab-posts" class="tab-pane">
-          <div class="filter-toolbar">
-            <div class="pills" id="categoryPills"></div>
-            <input type="search" id="inpSearch" class="search-input" placeholder="搜尋貼文文字或 ID..." />
+          <div class="search-bar">
+            <span id="postCountLabel" style="font-size:12.5px;color:var(--ink-muted);">共 0 篇貼文</span>
+            <input type="search" id="inpSearch" class="search-input" placeholder="搜尋貼文文字或貼文 ID..." />
           </div>
           <div id="postList" class="post-list"></div>
         </div>
 
-        <div id="tab-rules" class="tab-pane hidden">
-          <p style="margin:0 0 10px;font-size:13px;color:var(--ink-secondary);">
-            可自由增刪希望義工團的貼文分類關鍵字與正規表示式，儲存後會立即對已收錄的所有貼文重新分類：
-          </p>
-          <div class="field">
-            <textarea id="txtRulesEditor" rows="16" spellcheck="false"></textarea>
-          </div>
-          <div class="btn-row mt-8">
-            <button type="button" id="btnSaveRules" class="btn btn-primary">儲存規則並重新分類</button>
-            <button type="button" id="btnResetRules" class="btn btn-outline">還原預設規則</button>
-          </div>
-        </div>
-
         <div id="tab-logs" class="tab-pane hidden">
           <div class="panel-head" style="margin-bottom:8px;">
-            <span style="font-size:12.5px;color:var(--ink-secondary);">即時記錄 OAuth 授權流程、已授權粉專讀取、Graph API 分頁與錯誤訊息</span>
+            <span style="font-size:12.5px;color:var(--ink-secondary);">即時記錄授權狀態、分頁進度、去重合併與錯誤訊息</span>
             <button type="button" id="btnClearLog" class="btn btn-outline btn-sm">清除日誌</button>
           </div>
           <div id="consoleLog" class="console-log"></div>
@@ -1079,9 +758,8 @@
         <button type="button" id="btnCloseModal" class="btn btn-outline btn-sm">關閉 ✕</button>
       </div>
       <img id="modalImg" class="modal-img" alt="貼文圖片預覽" referrerpolicy="no-referrer" />
-      <div class="btn-row" style="justify-content:space-between;margin-top:8px;">
+      <div class="btn-row" style="justify-content:flex-end;margin-top:8px;">
         <a id="modalOpenOriginal" href="#" target="_blank" rel="noopener" class="btn btn-outline btn-sm">開新分頁檢視原圖 ↗</a>
-        <span id="modalCaption" style="font-size:12px;color:var(--ink-muted);"></span>
       </div>
     </div>
   </div>
@@ -1091,13 +769,12 @@
       "use strict";
 
       /* =====================================================================
-       * 管理員可選預填區：若您要在部署前把公開的 Meta App ID 固定寫入網頁，
-       * 只需填在下方引號中（App ID 為公開識別碼，請勿填入 App Secret！），
-       * 測試者打開網址就能直接點「使用 Facebook 帳號授權登入」，完全免輸入。
+       * Fixed Configuration
        * ===================================================================== */
-      const DEFAULT_META_APP_ID = "";
-      const DEFAULT_BUSINESS_CONFIG_ID = "";
-
+      const META_APP_ID = "417424601324438";
+      const GRAPH_API_VERSION = "v25.0";
+      const FIXED_EDGE = "posts";
+      const FIXED_PAGE_LIMIT = 25;
       const OAUTH_SCOPES = [
         "pages_show_list",
         "pages_read_engagement",
@@ -1123,63 +800,6 @@
       const PERMISSION_CODES = new Set([10, 200]);
       const AUTH_CODES = new Set([190, 102]);
 
-      const DEFAULT_CATEGORY_CONFIG = {
-        default_category: "其他",
-        rules: [
-          {
-            name: "出團公告與義工招募",
-            priority: 100,
-            keywords: [
-              "出團公告", "出團日期", "報名截止", "報名出團", "義工招募", "志工招募",
-              "集合時間", "集合地點", "工作內容", "前中置", "前置出團", "後置出團",
-              "廚房組", "鐵工", "水電", "木工", "報名表單", "出團行事曆"
-            ],
-            regexes: ["出團日期[：:]", "報名截止[：:]", "集合(時間|地點)[：:]"]
-          },
-          {
-            name: "捐款與物資揭露感謝",
-            priority: 90,
-            keywords: [
-              "捐贈資料明細", "揭露公告", "捐款明細", "芳名錄", "感謝捐贈",
-              "愛心捐款", "物資捐贈", "勸募", "捐款帳號", "匯款帳號",
-              "郵政劃撥", "贈車", "收據", "物資募集", "家電捐贈"
-            ],
-            regexes: ["捐贈資料明細\\d+", "感謝.{0,12}(捐贈|贊助|捐款|協助提供)"]
-          },
-          {
-            name: "媒體報導與專訪",
-            priority: 85,
-            keywords: [
-              "媒體報導", "專訪", "新聞報導", "更生日報", "台灣新生報",
-              "自由時報", "聯合報", "中時", "民視", "三立", "東森", "公視", "表揚", "頒獎"
-            ],
-            regexes: ["【(媒體報導|專訪|新聞)】", "「專訪」"]
-          },
-          {
-            name: "建屋修繕與個案紀錄",
-            priority: 80,
-            keywords: [
-              "個案探勘", "建屋", "築屋", "蓋新屋", "修繕", "重建", "火災重建", "祝融",
-              "屋頂", "完工", "交屋", "安居", "施工進度", "弱勢家庭", "獨居長者",
-              "單親", "身心障礙", "低收入戶", "課輔教室", "溫暖的家", "遮風擋雨"
-            ],
-            regexes: ["(修繕|重建|建屋|築屋)案", "為.{0,15}(築|蓋|建|修繕).{0,8}(家|屋)"]
-          },
-          {
-            name: "團務與活動公告",
-            priority: 70,
-            keywords: [
-              "會議日期", "會員大會", "理監事", "停止出團", "停團", "颱風",
-              "緊急公告", "團務資訊", "年終", "感恩餐會", "義賣", "春節", "中秋", "端午", "新年快樂"
-            ],
-            regexes: ["會議日期[：:]", "(停止|暫停)出團"]
-          }
-        ]
-      };
-
-      /* =====================================================================
-       * Helpers: Time, URL, Dedup, Classifier
-       * ===================================================================== */
       const TRACKING_PREFIXES = ["__cft__", "__tn__", "utm_", "fbclid", "mibextid", "rdid", "share_url"];
       const KEEP_QUERY_KEYS = new Set(["story_fbid", "id", "fbid", "v", "set", "multi_permalinks"]);
       const utcNowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -1209,15 +829,12 @@
       function normalizeTimestamp(val) {
         if (val === null || val === undefined || val === "") return null;
         if (typeof val === "number") {
-          const ms = val > 1e12 ? val : val * 1000;
-          return formatTaipeiIso(new Date(ms));
+          return formatTaipeiIso(new Date(val > 1e12 ? val : val * 1000));
         }
         const raw = String(val).trim();
         if (!raw) return null;
-        const isoCandidate = raw.replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
-        const ts = Date.parse(isoCandidate);
-        if (!Number.isNaN(ts)) return formatTaipeiIso(new Date(ts));
-        return null;
+        const ts = Date.parse(raw.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+        return Number.isNaN(ts) ? null : formatTaipeiIso(new Date(ts));
       }
 
       function canonicalizeFbUrl(url) {
@@ -1269,39 +886,6 @@
         return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
       }
 
-      function classifyPost(post, config) {
-        const cfg = config || DEFAULT_CATEGORY_CONFIG;
-        const story = post.raw_metadata?.story || "";
-        const content = `${post.text || ""}\n${story}`.trim();
-        const lowered = content.toLowerCase();
-        const scored = [];
-        for (const rule of cfg.rules || []) {
-          let score = 0;
-          for (const kw of rule.keywords || []) {
-            if (lowered.includes(String(kw).toLowerCase())) score += 2;
-          }
-          for (const pat of rule.regexes || []) {
-            try { if (new RegExp(pat, "i").test(content)) score += 4; } catch {}
-          }
-          if (score > 0) scored.push({ score, priority: Number(rule.priority || 50), name: String(rule.name) });
-        }
-        scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : b.priority - a.priority));
-        const matched = scored.map((s) => s.name);
-        const hasVideo = Array.isArray(post.video_urls) && post.video_urls.length > 0;
-        if (hasVideo && !matched.includes("影音紀錄")) matched.push("影音紀錄");
-        if (scored.length > 0) {
-          post.category = scored[0].name;
-          post.categories = matched;
-        } else if (hasVideo) {
-          post.category = "影音紀錄";
-          post.categories = ["影音紀錄"];
-        } else {
-          post.category = cfg.default_category || "其他";
-          post.categories = [post.category];
-        }
-        return post;
-      }
-
       function stripTokenFromUrl(url) {
         if (!url) return null;
         try {
@@ -1319,29 +903,21 @@
 
       function mergePosts(existing, incoming) {
         let changed = false;
-        const preferIncoming = incoming.source_route === "graph_api" && existing.source_route !== "graph_api";
-        let source_route = existing.source_route;
-        if (existing.source_route !== incoming.source_route) { source_route = "merged"; changed = true; }
         const pick = (oldV, newV) => {
           if (newV === null || newV === undefined) return oldV ?? null;
           if (oldV === null || oldV === undefined) return newV;
-          return preferIncoming ? newV : Math.max(oldV, newV);
+          return Math.max(oldV, newV);
         };
-        const text = incoming.text && (incoming.text.length > (existing.text || "").length || preferIncoming)
-          ? incoming.text : existing.text;
+        const text = incoming.text && incoming.text.length > (existing.text || "").length ? incoming.text : existing.text;
         if (text !== existing.text) changed = true;
 
-        const published_at = (incoming.published_at && (!existing.published_at || preferIncoming))
-          ? incoming.published_at : existing.published_at;
+        const published_at = incoming.published_at || existing.published_at;
         if (published_at !== existing.published_at) changed = true;
 
-        const permalink_url = (incoming.permalink_url && (!existing.permalink_url || preferIncoming))
-          ? incoming.permalink_url : existing.permalink_url;
+        const permalink_url = incoming.permalink_url || existing.permalink_url;
         if (permalink_url !== existing.permalink_url) changed = true;
 
-        const image_urls = dedupeList(preferIncoming
-          ? [...(incoming.image_urls || []), ...(existing.image_urls || [])]
-          : [...(existing.image_urls || []), ...(incoming.image_urls || [])]);
+        const image_urls = dedupeList([...(existing.image_urls || []), ...(incoming.image_urls || [])]);
         if (JSON.stringify(image_urls) !== JSON.stringify(existing.image_urls || [])) changed = true;
 
         const video_urls = dedupeList([...(existing.video_urls || []), ...(incoming.video_urls || [])]);
@@ -1366,7 +942,6 @@
             likes_count,
             comments_count,
             shares_count,
-            source_route,
             updated_at: utcNowIso(),
           },
         };
@@ -1375,7 +950,7 @@
       /* =====================================================================
        * IndexedDB Persistence
        * ===================================================================== */
-      const DB_NAME = "taiwanhope_graph_web_db";
+      const DB_NAME = "taiwanhope_graph_web_db_v2";
       let dbPromise = null;
 
       function openDb() {
@@ -1391,9 +966,6 @@
             }
             if (!db.objectStoreNames.contains("checkpoints")) {
               db.createObjectStore("checkpoints", { keyPath: "key" });
-            }
-            if (!db.objectStoreNames.contains("settings")) {
-              db.createObjectStore("settings", { keyPath: "key" });
             }
           };
           req.onsuccess = () => resolve(req.result);
@@ -1425,17 +997,6 @@
         tx.objectStore("checkpoints").delete(key);
         await idbTx(tx);
       }
-      async function dbGetRules() {
-        const db = await openDb();
-        const rec = await idbReq(db.transaction("settings", "readonly").objectStore("settings").get("rules"));
-        return rec?.value || DEFAULT_CATEGORY_CONFIG;
-      }
-      async function dbSaveRules(rules) {
-        const db = await openDb();
-        const tx = db.transaction("settings", "readwrite");
-        tx.objectStore("settings").put({ key: "rules", value: rules, updated_at: utcNowIso() });
-        await idbTx(tx);
-      }
       async function dbClearAll() {
         const db = await openDb();
         const tx = db.transaction(["posts", "checkpoints"], "readwrite");
@@ -1444,7 +1005,7 @@
         await idbTx(tx);
       }
 
-      async function dbUpsertPost(rawPost, rules) {
+      async function dbUpsertPost(rawPost) {
         const rec = {
           post_id: String(rawPost.post_id || "").trim(),
           published_at: normalizeTimestamp(rawPost.published_at || rawPost.published_at_raw),
@@ -1452,18 +1013,14 @@
           permalink_url: canonicalizeFbUrl(rawPost.permalink_url || ""),
           text: String(rawPost.text || "").trim(),
           image_urls: dedupeList(rawPost.image_urls || []),
-          local_image_paths: dedupeList(rawPost.local_image_paths || []),
           video_urls: dedupeList(rawPost.video_urls || []),
           likes_count: typeof rawPost.likes_count === "number" ? rawPost.likes_count : null,
           comments_count: typeof rawPost.comments_count === "number" ? rawPost.comments_count : null,
           shares_count: typeof rawPost.shares_count === "number" ? rawPost.shares_count : null,
-          source_route: rawPost.source_route || "graph_api",
           collected_at: rawPost.collected_at || utcNowIso(),
-          raw_metadata: rawPost.raw_metadata || {},
         };
         rec.content_hash = rawPost.content_hash || computeContentHash(rec.text, rec.published_at, rec.image_urls, rec.video_urls);
         if (!rec.post_id) rec.post_id = `synthetic_${rec.content_hash}`;
-        classifyPost(rec, rules);
 
         const db = await openDb();
         const tx = db.transaction("posts", "readwrite");
@@ -1493,175 +1050,13 @@
           await idbTx(tx);
           return { action: "skipped", post: existing };
         }
-        classifyPost(merged, rules);
         store.put(merged);
         await idbTx(tx);
         return { action: "updated", post: merged };
       }
 
       /* =====================================================================
-       * Demo Mode Realistic OAuth + Managed Pages + Multi-page Graph API Simulator
-       * ===================================================================== */
-      function makeDemoSvgDataUri(title, subtitle, bg1, bg2) {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520">
-          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>
-          <rect width="800" height="520" fill="url(#g)"/>
-          <path d="M400 110 L540 225 L515 225 L515 340 L285 340 L285 225 L260 225 Z" fill="rgba(255,255,255,0.22)"/>
-          <rect x="372" y="260" width="56" height="80" rx="4" fill="rgba(255,255,255,0.35)"/>
-          <text x="400" y="405" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="30" font-weight="700">${title}</text>
-          <text x="400" y="448" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-family="sans-serif" font-size="20">${subtitle}</text>
-        </svg>`;
-        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-      }
-
-      const DEMO_OAUTH_DATA = {
-        user: { id: "demo_admin_01", name: "希望義工團管理員（模擬）", picture: null },
-        permissions: [
-          { permission: "pages_show_list", status: "granted" },
-          { permission: "pages_read_engagement", status: "granted" },
-          { permission: "pages_read_user_content", status: "granted" },
-        ],
-        pages: [
-          {
-            id: "100064800000000",
-            name: "社團法人台灣希望義工團",
-            username: "TaiwanHope.org",
-            category: "非營利組織",
-            fan_count: 86420,
-            link: "https://www.facebook.com/TaiwanHope.org/",
-            tasks: ["MANAGE", "CREATE_CONTENT", "MODERATE", "ANALYZE"],
-            access_token: "DEMO_PAGE_TOKEN_TAIWANHOPE",
-            picture: { data: { url: makeDemoSvgDataUri("希望", "TaiwanHope", "#0f766e", "#115e59") } },
-          },
-          {
-            id: "100064800009999",
-            name: "希望義工團・北區分隊（模擬次要粉專）",
-            username: "TaiwanHopeNorth",
-            category: "社區組織",
-            fan_count: 5210,
-            link: "https://www.facebook.com/TaiwanHopeNorth/",
-            tasks: ["ANALYZE", "MODERATE"],
-            access_token: "DEMO_PAGE_TOKEN_NORTH",
-            picture: { data: { url: makeDemoSvgDataUri("北區", "分隊", "#c25934", "#9a3412") } },
-          },
-        ],
-      };
-
-      const DEMO_PAGES = {
-        page1: {
-          data: [
-            {
-              id: "100064800000000_2026120601",
-              created_time: "2026-12-06T01:30:00+0000",
-              permalink_url: "https://www.facebook.com/TaiwanHope.org/posts/2026120601",
-              message: "【出團公告】宜蘭縣大同鄉個案前中置出團公告\n出團日期：115/12/12-13\n報名截止：115/12/10（四）晚上 8:00 整\n工作內容：鋼構組裝、外牆封板、室內水電配管、廚房組協助備餐。\n歡迎各位義工夥伴踴躍報名，一起帶來希望、帶來愛！",
-              attachments: {
-                data: [
-                  {
-                    media_type: "album",
-                    subattachments: {
-                      data: [
-                        { media: { image: { src: makeDemoSvgDataUri("宜蘭大同鄉出團公告", "鋼構組裝與水電配管（示範圖 1/2）", "#0f766e", "#115e59") } } }
-                      ],
-                      paging: { next: "https://demo.graph.local/subpage_album_1" }
-                    }
-                  }
-                ]
-              },
-              reactions: { summary: { total_count: 428 } },
-              comments: { summary: { total_count: 54 } },
-              shares: { count: 31 }
-            },
-            {
-              id: "100064800000000_2026112802",
-              created_time: "2026-11-28T09:10:00+0000",
-              permalink_url: "https://www.facebook.com/TaiwanHope.org/posts/2026112802",
-              message: "「修補破敗的家，為嘉義偏鄉獨居長者築起安心避風港」\n何先生與江先生長期居住於漏水破敗的老舊房屋中，經過兩週超過百位義工接力施工，終於順利完工交屋並添購冷氣與床組，讓長者在人生晚年能遮風擋雨、安居樂業！#希望義工團_帶來希望_帶來愛",
-              attachments: {
-                data: [
-                  {
-                    media_type: "album",
-                    subattachments: {
-                      data: [
-                        { media: { image: { src: makeDemoSvgDataUri("嘉義偏鄉修繕案完工交屋", "修繕前屋況勘查紀錄（示範圖 1/3）", "#c25934", "#9a3412") } } },
-                        { media: { image: { src: makeDemoSvgDataUri("百位義工週末接力施工", "鋼骨與屋頂隔熱板安裝（示範圖 2/3）", "#0369a1", "#075985") } } },
-                        { media: { image: { src: makeDemoSvgDataUri("溫暖新家順利交屋", "家電與日常用品全數到位（示範圖 3/3）", "#15803d", "#166534") } } }
-                      ]
-                    }
-                  }
-                ]
-              },
-              reactions: { summary: { total_count: 1620 } },
-              comments: { summary: { total_count: 142 } },
-              shares: { count: 89 }
-            }
-          ],
-          paging: {
-            cursors: { after: "DEMO_CURSOR_PAGE_2" },
-            next: "https://demo.graph.local/v25.0/100064800000000/posts?after=DEMO_CURSOR_PAGE_2"
-          }
-        },
-        subpage_album_1: {
-          data: [
-            { media: { image: { src: makeDemoSvgDataUri("集合地點與工地動線圖", "相簿分頁展開測試（示範圖 2/2）", "#0d9488", "#0f766e") } } }
-          ]
-        },
-        page2: {
-          data: [
-            {
-              id: "100064800000000_2026111503",
-              created_time: "2026-11-15T04:00:00+0000",
-              permalink_url: "https://www.facebook.com/TaiwanHope.org/posts/2026111503",
-              message: "捐贈資料明細115/07-09月揭露公告\n感謝社會各界善心人士的愛心捐款與營建物資捐贈，所有芳名錄與收據核對明細已同步公開於官網，每一分善款皆專款專用於弱勢家庭築屋與修繕。",
-              full_picture: makeDemoSvgDataUri("115/07-09 月捐贈明細揭露", "公開透明・專款專用（示範圖）", "#334155", "#1e293b"),
-              reactions: { summary: { total_count: 512 } },
-              comments: { summary: { total_count: 29 } },
-              shares: { count: 18 }
-            },
-            {
-              id: "100064800000000_2026101104",
-              created_time: "2026-10-11T02:20:00+0000",
-              permalink_url: "https://www.facebook.com/TaiwanHope.org/posts/2026101104",
-              message: "【媒體報導】「專訪」颱風摧毀祖厝，身障孝子無力重建，台灣希望義工團攜手百名義工蓋新屋！感謝媒體朋友深入報導，讓更多人看見台灣偏鄉角落的需要。",
-              attachments: {
-                data: [
-                  {
-                    media_type: "video",
-                    url: "https://www.facebook.com/TaiwanHope.org/videos/9988776655/",
-                    media: {
-                      image: { src: makeDemoSvgDataUri("媒體專訪影音紀錄", "嘉義太保重建案專題（示範封面）", "#7c2d12", "#c25934") }
-                    }
-                  }
-                ]
-              },
-              reactions: { summary: { total_count: 2340 } },
-              comments: { summary: { total_count: 196 } },
-              shares: { count: 215 }
-            }
-          ],
-          paging: {
-            cursors: { after: "DEMO_CURSOR_PAGE_3" },
-            next: "https://demo.graph.local/v25.0/100064800000000/posts?after=DEMO_CURSOR_PAGE_3"
-          }
-        },
-        page3: {
-          data: [
-            {
-              id: "100064800000000_2026092005",
-              created_time: "2026-09-20T06:00:00+0000",
-              permalink_url: "https://www.facebook.com/TaiwanHope.org/posts/2026092005",
-              message: "【緊急公告】因強颱逼近，為顧及全體義工交通與施工安全，本週原訂花蓮光復鄉修繕行程暫停出團，後續補團時間將於會議日期確定後另行公告，請大家做好防颱準備！",
-              reactions: { summary: { total_count: 680 } },
-              comments: { summary: { total_count: 63 } },
-              shares: { count: 94 }
-            }
-          ],
-          paging: { cursors: { after: "DEMO_END" } }
-        }
-      };
-
-      /* =====================================================================
-       * Graph API Client + OAuth 2.0 Standard Flow
+       * Meta Graph API & Standard OAuth 2.0
        * ===================================================================== */
       class GraphApiError extends Error {
         constructor(message, { status = null, code = null, subcode = null } = {}) {
@@ -1685,14 +1080,7 @@
         return peak;
       }
 
-      async function fetchGraphJson(url, isDemo) {
-        if (isDemo) {
-          await sleep(500);
-          if (url.includes("subpage_album_1")) return { data: DEMO_PAGES.subpage_album_1, usage: 6 };
-          if (url.includes("DEMO_CURSOR_PAGE_2")) return { data: DEMO_PAGES.page2, usage: 14 };
-          if (url.includes("DEMO_CURSOR_PAGE_3")) return { data: DEMO_PAGES.page3, usage: 21 };
-          return { data: DEMO_PAGES.page1, usage: 8 };
-        }
+      async function fetchGraphJson(url) {
         const resp = await fetch(url, { method: "GET", headers: { Accept: "application/json" } });
         const body = await resp.json().catch(() => ({}));
         if (!resp.ok || body.error) {
@@ -1706,53 +1094,40 @@
         return { data: body, usage: parsePeakUsage(resp.headers) };
       }
 
-      function buildFacebookOauthUrl({ appId, configId = "", apiVersion = "v25.0", rerequest = false }) {
+      function buildFacebookOauthUrl(rerequest = false) {
         const state = randomStateToken();
-        const redirectUri = getCleanRedirectUri();
         sessionStorage.setItem("th_oauth_state", state);
-        sessionStorage.setItem("th_oauth_api_version", apiVersion);
-
         const params = new URLSearchParams({
-          client_id: appId,
-          redirect_uri: redirectUri,
+          client_id: META_APP_ID,
+          redirect_uri: getCleanRedirectUri(),
           state,
           response_type: "token",
           display: "page",
+          scope: OAUTH_SCOPES.join(","),
         });
-        if (configId) {
-          params.set("config_id", configId);
-          params.set("override_default_response_type", "true");
-        } else {
-          params.set("scope", OAUTH_SCOPES.join(","));
-        }
-        if (rerequest) {
-          params.set("auth_type", "rerequest");
-        }
-        return `https://www.facebook.com/${apiVersion}/dialog/oauth?${params.toString()}`;
+        if (rerequest) params.set("auth_type", "rerequest");
+        return `https://www.facebook.com/${GRAPH_API_VERSION}/dialog/oauth?${params.toString()}`;
       }
 
-      async function loadAuthorizedSessionFromUserToken(userToken, expiresInSec = null) {
-        const ver = $("selApiVersion").value;
+      async function loadAuthorizedSession(userToken, expiresInSec = null) {
         appState.auth.userToken = userToken;
         appState.auth.expiresAt = expiresInSec ? Date.now() + Number(expiresInSec) * 1000 : null;
         showAuthNotice("正在向 Meta Graph API 讀取您的授權狀態與可存取粉絲專頁清單...", "info");
 
         const [meRes, permRes] = await Promise.all([
-          fetchGraphJson(`https://graph.facebook.com/${ver}/me?fields=id,name,picture{url}&access_token=${encodeURIComponent(userToken)}`, false),
-          fetchGraphJson(`https://graph.facebook.com/${ver}/me/permissions?access_token=${encodeURIComponent(userToken)}`, false),
+          fetchGraphJson(`https://graph.facebook.com/${GRAPH_API_VERSION}/me?fields=id,name,picture{url}&access_token=${encodeURIComponent(userToken)}`),
+          fetchGraphJson(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/permissions?access_token=${encodeURIComponent(userToken)}`),
         ]);
 
-        // Paginate /me/accounts so admins managing >100 pages see all of them
         const pages = [];
-        let accUrl = `https://graph.facebook.com/${ver}/me/accounts?fields=id,name,username,category,link,fan_count,picture{url},tasks,access_token&limit=100&access_token=${encodeURIComponent(userToken)}`;
+        let accUrl = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/accounts?fields=id,name,username,category,link,fan_count,picture{url},tasks,access_token&limit=100&access_token=${encodeURIComponent(userToken)}`;
         while (accUrl) {
-          const accRes = await fetchGraphJson(accUrl, false);
+          const accRes = await fetchGraphJson(accUrl);
           pages.push(...(accRes.data?.data || []));
           accUrl = accRes.data?.paging?.next || null;
         }
 
         appState.auth.isLoggedIn = true;
-        appState.auth.isDemo = false;
         appState.auth.user = {
           id: meRes.data?.id || "",
           name: meRes.data?.name || "Facebook 使用者",
@@ -1761,82 +1136,28 @@
         appState.auth.permissions = permRes.data?.data || [];
         appState.auth.pages = pages;
 
-        // Auto-select TaiwanHope if present, otherwise first page
         if (pages.length > 0) {
           const hopePage = pages.find((p) =>
             `${p.name || ""} ${p.username || ""} ${p.link || ""}`.toLowerCase().includes("taiwanhope") ||
             (p.name || "").includes("希望義工")
           );
           selectAuthorizedPage(hopePage || pages[0]);
-          showAuthNotice(`授權成功！已自動載入 ${pages.length} 個具權限的粉絲專頁，無需手動輸入 Token。`, "ok");
+          showAuthNotice(`授權成功！已自動載入 ${pages.length} 個具權限的粉絲專頁。`, "ok");
         } else {
           appState.auth.selectedPage = null;
-          showAuthNotice("您已登入成功，但目前未授權任何粉絲專頁。請點「變更粉專」並在 Facebook 授權視窗勾選要擷取的粉絲專頁。", "warn");
+          showAuthNotice("已登入成功，但目前未授權任何粉絲專頁。請點「變更粉專」並勾選要擷取的粉專。", "warn");
         }
 
-        appendLog(`標準 OAuth 授權完成：使用者「${appState.auth.user.name}」，取得 ${pages.length} 個具權限粉絲專頁。`, "ok");
+        appendLog(`Facebook 授權完成：${appState.auth.user.name}（取得 ${pages.length} 個具權限粉專）`, "ok");
         renderAuthState();
       }
 
-      async function runDemoOauthLogin() {
-        showAuthNotice("模擬 Facebook OAuth 授權視窗確認中...", "info");
-        appendLog("啟動模擬標準 OAuth 流程（請求權限：pages_show_list, pages_read_engagement, pages_read_user_content）...", "info");
-        await sleep(550);
-
-        appState.auth.isLoggedIn = true;
-        appState.auth.isDemo = true;
-        appState.auth.userToken = "DEMO_USER_TOKEN";
-        appState.auth.expiresAt = Date.now() + 3600 * 1000;
-        appState.auth.user = { ...DEMO_OAUTH_DATA.user };
-        appState.auth.permissions = [...DEMO_OAUTH_DATA.permissions];
-        appState.auth.pages = [...DEMO_OAUTH_DATA.pages];
-
-        selectAuthorizedPage(appState.auth.pages[0]);
-        showAuthNotice("模擬授權完成！已自動列出 2 個具權限粉絲專頁，並自動選取「社團法人台灣希望義工團」。", "ok");
-        appendLog("模擬授權成功：已自動選取「社團法人台灣希望義工團 (TaiwanHope.org)」。", "ok");
-        renderAuthState();
-      }
-
-      function selectAuthorizedPage(page) {
-        appState.auth.selectedPage = page || null;
-        renderAuthState();
-        renderCheckpoint();
-      }
-
-      function logoutAuth() {
-        appState.auth = {
-          isLoggedIn: false,
-          isDemo: false,
-          userToken: "",
-          expiresAt: null,
-          user: null,
-          permissions: [],
-          pages: [],
-          selectedPage: null,
-        };
-        hideAuthNotice();
-        renderAuthState();
-        renderCheckpoint();
-        appendLog("已登出並清除目前分頁記憶體中的所有 OAuth 授權權杖。", "warn");
-      }
-
-      async function handleOauthRedirectCallback() {
+      async function handleOauthCallback() {
         const hash = window.location.hash ? window.location.hash.slice(1) : "";
         const search = window.location.search ? window.location.search.slice(1) : "";
         const hashParams = new URLSearchParams(hash);
         const queryParams = new URLSearchParams(search);
 
-        // Pre-fill App ID / Config ID from URL sharing link (?app_id=...&config_id=...)
-        const urlAppId = queryParams.get("app_id");
-        const urlConfigId = queryParams.get("config_id");
-        if (urlAppId) {
-          localStorage.setItem("th_meta_app_id", urlAppId.trim());
-        }
-        if (urlConfigId) {
-          localStorage.setItem("th_meta_config_id", urlConfigId.trim());
-        }
-
-        // Check for OAuth error returned in query or hash
         const oauthErr = hashParams.get("error_description") || hashParams.get("error") || queryParams.get("error_description") || queryParams.get("error");
         if (oauthErr) {
           history.replaceState(null, "", getCleanRedirectUri());
@@ -1850,22 +1171,17 @@
 
         const returnedState = hashParams.get("state");
         const expectedState = sessionStorage.getItem("th_oauth_state");
-        const savedVer = sessionStorage.getItem("th_oauth_api_version");
-        if (savedVer) $("selApiVersion").value = savedVer;
-
-        // Immediately scrub access_token from browser URL bar & history!
         history.replaceState(null, "", getCleanRedirectUri());
         sessionStorage.removeItem("th_oauth_state");
 
         if (expectedState && returnedState !== expectedState) {
-          showAuthNotice("OAuth 安全驗證碼（state）不符，已中止登入以保護您的帳號安全，請重試。", "err");
-          appendLog("OAuth state 驗證不符，已拒絕本次回呼。", "err");
+          showAuthNotice("OAuth 安全驗證碼（state）不符，已中止登入，請重試。", "err");
+          appendLog("OAuth state 驗證不符，已拒絕回呼。", "err");
           return;
         }
 
-        const expiresIn = hashParams.get("expires_in");
         try {
-          await loadAuthorizedSessionFromUserToken(accessToken, expiresIn);
+          await loadAuthorizedSession(accessToken, hashParams.get("expires_in"));
         } catch (err) {
           showAuthNotice(`讀取授權資訊失敗：${err.message}`, "err");
           appendLog(`讀取授權粉專失敗：${err.message}`, "err");
@@ -1873,19 +1189,17 @@
       }
 
       /* =====================================================================
-       * Attachment Parser & Pure-JS ZIP Builder
+       * Attachment Extraction & Pure-JS ZIP Builder
        * ===================================================================== */
       async function extractAttachmentMedia(att, images, videos, fetcher) {
         const mediaType = String(att.media_type || "").toLowerCase();
         const attType = String(att.type || "").toLowerCase();
         const media = att.media || {};
-
         if (typeof media.source === "string" && media.source.startsWith("http")) videos.push(media.source);
         const attUrl = att.unshimmed_url || att.url || "";
         if (mediaType === "video" || attType.includes("video") || attType.includes("reel") || attUrl.includes("/videos/") || attUrl.includes("/reel/") || attUrl.includes("/watch")) {
           if (attUrl.startsWith("http")) videos.push(canonicalizeFbUrl(attUrl));
         }
-
         const sub = att.subattachments || {};
         const subItems = [...(sub.data || [])];
         let nextSub = sub.paging?.next || null;
@@ -1899,16 +1213,15 @@
             break;
           }
         }
-
         if (subItems.length > 0) {
           for (const child of subItems) await extractAttachmentMedia(child, images, videos, null);
         } else {
           const imgSrc = String(media.image?.src || "").trim();
-          if (imgSrc.startsWith("http") || imgSrc.startsWith("data:image/")) images.push(imgSrc);
+          if (imgSrc.startsWith("http")) images.push(imgSrc);
         }
       }
 
-      async function graphItemToPost(item, isDemo, fetcher) {
+      async function graphItemToPost(item, fetcher) {
         const postId = String(item.id || "");
         const permalink = item.permalink_url || (postId ? `https://www.facebook.com/${postId}` : "");
         const message = String(item.message || "").trim();
@@ -1920,7 +1233,7 @@
           await extractAttachmentMedia(att, images, videos, fetcher);
         }
         const fullPic = String(item.full_picture || "").trim();
-        if ((fullPic.startsWith("http") || fullPic.startsWith("data:image/")) && images.length === 0) images.push(fullPic);
+        if (fullPic.startsWith("http") && images.length === 0) images.push(fullPic);
 
         return {
           post_id: postId,
@@ -1929,13 +1242,10 @@
           permalink_url: canonicalizeFbUrl(permalink),
           text: message || story,
           image_urls: dedupeList(images),
-          local_image_paths: [],
           video_urls: dedupeList(videos),
           likes_count: typeof item.reactions?.summary?.total_count === "number" ? item.reactions.summary.total_count : null,
           comments_count: typeof item.comments?.summary?.total_count === "number" ? item.comments.summary.total_count : null,
           shares_count: typeof item.shares?.count === "number" ? item.shares.count : null,
-          source_route: isDemo ? "demo_graph_api" : "graph_api",
-          raw_metadata: { status_type: item.status_type || null, story },
         };
       }
 
@@ -1957,67 +1267,42 @@
 
       function buildZipBlob(entries) {
         const enc = new TextEncoder();
-        const localParts = [];
-        const centralParts = [];
+        const localParts = [], centralParts = [];
         let offset = 0;
         for (const entry of entries) {
           const nameBytes = enc.encode(entry.name);
-          const data = entry.bytes;
-          const crc = crc32(data);
-          const size = data.length;
-
+          const data = entry.bytes, crc = crc32(data), size = data.length;
           const lh = new Uint8Array(30 + nameBytes.length);
           const lv = new DataView(lh.buffer);
-          lv.setUint32(0, 0x04034b50, true);
-          lv.setUint16(4, 20, true);
-          lv.setUint16(6, 0x0800, true);
-          lv.setUint32(14, crc, true);
-          lv.setUint32(18, size, true);
-          lv.setUint32(22, size, true);
-          lv.setUint16(26, nameBytes.length, true);
-          lh.set(nameBytes, 30);
-          localParts.push(lh, data);
+          lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
+          lv.setUint32(14, crc, true); lv.setUint32(18, size, true); lv.setUint32(22, size, true); lv.setUint16(26, nameBytes.length, true);
+          lh.set(nameBytes, 30); localParts.push(lh, data);
 
           const ch = new Uint8Array(46 + nameBytes.length);
           const cv = new DataView(ch.buffer);
-          cv.setUint32(0, 0x02014b50, true);
-          cv.setUint16(4, 20, true);
-          cv.setUint16(6, 20, true);
-          cv.setUint16(8, 0x0800, true);
-          cv.setUint32(16, crc, true);
-          cv.setUint32(20, size, true);
-          cv.setUint32(24, size, true);
-          cv.setUint16(28, nameBytes.length, true);
-          cv.setUint32(42, offset, true);
-          ch.set(nameBytes, 46);
-          centralParts.push(ch);
+          cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true);
+          cv.setUint32(16, crc, true); cv.setUint32(20, size, true); cv.setUint32(24, size, true); cv.setUint16(28, nameBytes.length, true); cv.setUint32(42, offset, true);
+          ch.set(nameBytes, 46); centralParts.push(ch);
           offset += lh.length + size;
         }
         const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
         const eocd = new Uint8Array(22);
         const ev = new DataView(eocd.buffer);
-        ev.setUint32(0, 0x06054b50, true);
-        ev.setUint16(8, entries.length, true);
-        ev.setUint16(10, entries.length, true);
-        ev.setUint32(12, centralSize, true);
-        ev.setUint32(16, offset, true);
+        ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
         return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
       }
 
       /* =====================================================================
-       * Application State & UI Rendering
+       * App State & UI Rendering
        * ===================================================================== */
       const appState = {
-        mode: "live", // live | demo
         running: false,
         stopRequested: false,
-        activeCategory: "全部",
         searchQuery: "",
         posts: [],
-        rules: DEFAULT_CATEGORY_CONFIG,
         auth: {
           isLoggedIn: false,
-          isDemo: false,
           userToken: "",
           expiresAt: null,
           user: null,
@@ -2029,25 +1314,21 @@
 
       function getTargetKey() {
         const sel = appState.auth.selectedPage;
-        const pageId = sel ? sel.id : (appState.mode === "demo" ? "demo:unselected" : "unselected");
-        const prefix = appState.auth.isDemo || appState.mode === "demo" ? "demo:" : "";
-        return `${prefix}${pageId}/${$("selEdge").value}`;
+        const pageId = sel ? sel.id : "unselected";
+        const since = $("inpSince").value.trim() || "all";
+        const until = $("inpUntil").value.trim() || "all";
+        return `${pageId}/${FIXED_EDGE}/${since}_${until}`;
       }
 
       function escapeHtml(s) {
-        return String(s || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
+        return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       }
 
       function appendLog(msg, level = "info") {
         const box = $("consoleLog");
-        const ts = new Date().toTimeString().slice(0, 8);
         const div = document.createElement("div");
         div.className = `log-entry ${level}`;
-        div.textContent = `[${ts}] ${msg}`;
+        div.textContent = `[${new Date().toTimeString().slice(0, 8)}] ${msg}`;
         box.appendChild(div);
         while (box.children.length > 250) box.removeChild(box.firstChild);
         box.scrollTop = box.scrollHeight;
@@ -2058,53 +1339,54 @@
         box.className = `notice notice-${kind} mt-8`;
         box.innerHTML = htmlText;
       }
-
-      function hideAuthNotice() {
-        $("authStatusNotice").className = "notice hidden mt-8";
-      }
+      function hideAuthNotice() { $("authStatusNotice").className = "notice hidden mt-8"; }
 
       function triggerDownload(blobOrText, filename, mimeType) {
         const blob = blobOrText instanceof Blob ? blobOrText : new Blob([blobOrText], { type: mimeType });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
       }
 
       function timeSlug() {
-        const d = new Date();
-        const pad = (n) => String(n).padStart(2, "0");
+        const d = new Date(), pad = (n) => String(n).padStart(2, "0");
         return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
       }
 
       function sortPosts(posts) {
         return [...posts].sort((a, b) => {
-          const da = a.published_at || "";
-          const db = b.published_at || "";
-          if (db !== da) return db.localeCompare(da);
-          return (b.collected_at || "").localeCompare(a.collected_at || "");
+          const da = a.published_at || "", db = b.published_at || "";
+          return db !== da ? db.localeCompare(da) : (b.collected_at || "").localeCompare(a.collected_at || "");
         });
+      }
+
+      function selectAuthorizedPage(page) {
+        appState.auth.selectedPage = page || null;
+        renderAuthState();
+        renderCheckpoint();
+      }
+
+      function logoutAuth() {
+        appState.auth = {
+          isLoggedIn: false, userToken: "", expiresAt: null,
+          user: null, permissions: [], pages: [], selectedPage: null,
+        };
+        hideAuthNotice();
+        renderAuthState();
+        renderCheckpoint();
+        appendLog("已登出並清除目前分頁記憶體中的授權權杖。", "warn");
       }
 
       function renderAuthState() {
         const a = appState.auth;
         $("authLoggedOutView").classList.toggle("hidden", a.isLoggedIn);
         $("authLoggedInView").classList.toggle("hidden", !a.isLoggedIn);
-        $("btnFbOauthLabel").textContent =
-          appState.mode === "demo"
-            ? "使用 Facebook 帳號授權登入（模擬）"
-            : "使用 Facebook 帳號授權登入";
 
         if (a.isLoggedIn && a.user) {
           $("authUserName").textContent = a.user.name || "已授權使用者";
           const minsLeft = a.expiresAt ? Math.max(1, Math.round((a.expiresAt - Date.now()) / 60000)) : null;
-          $("authSessionMeta").textContent = a.isDemo
-            ? "模擬 OAuth 授權階段"
-            : `標準 OAuth 登入${minsLeft ? `・權杖約剩 ${minsLeft} 分鐘` : ""}`;
+          $("authSessionMeta").textContent = `已透過 Facebook OAuth 登入${minsLeft ? `・權杖約剩 ${minsLeft} 分鐘` : ""}`;
 
           if (a.user.picture) {
             $("authUserAvatar").src = a.user.picture;
@@ -2116,20 +1398,17 @@
             $("authUserInitial").textContent = (a.user.name || "U").slice(0, 1);
           }
 
-          // Permission badges
           const permMap = new Map((a.permissions || []).map((p) => [p.permission, p.status]));
           const badgesBox = $("permBadges");
           badgesBox.innerHTML = "";
           for (const scope of OAUTH_SCOPES) {
-            const st = permMap.get(scope) || "missing";
-            const ok = st === "granted";
+            const ok = permMap.get(scope) === "granted";
             const el = document.createElement("span");
             el.className = `perm-badge ${ok ? "granted" : "declined"}`;
             el.textContent = `${ok ? "✓" : "!"} ${scope}`;
             badgesBox.appendChild(el);
           }
 
-          // Authorized Pages cards
           const list = $("authorizedPagesList");
           list.innerHTML = "";
           if (!a.pages || a.pages.length === 0) {
@@ -2141,16 +1420,11 @@
               btn.type = "button";
               btn.className = `page-card ${isSelected ? "selected" : ""}`;
               btn.dataset.pageId = page.id;
-
               const picUrl = page.picture?.data?.url || "";
               const avatarHtml = picUrl
                 ? `<img class="page-card-avatar" src="${escapeHtml(picUrl)}" alt="" referrerpolicy="no-referrer" />`
                 : `<div class="page-card-avatar">${escapeHtml((page.name || "P").slice(0, 1))}</div>`;
-
-              const tasksHtml = (page.tasks || [])
-                .slice(0, 5)
-                .map((t) => `<span class="task-chip">${escapeHtml(t)}</span>`)
-                .join("");
+              const tasksHtml = (page.tasks || []).slice(0, 5).map((t) => `<span class="task-chip">${escapeHtml(t)}</span>`).join("");
 
               btn.innerHTML = `
                 ${avatarHtml}
@@ -2174,7 +1448,6 @@
           }
         }
 
-        // Update Step 2 selected page summary & Start button availability
         const sel = a.selectedPage;
         const summary = $("selectedPageSummary");
         if (sel && sel.access_token) {
@@ -2183,20 +1456,18 @@
           $("btnStartCrawl").disabled = appState.running;
         } else {
           summary.className = "notice notice-info";
-          summary.textContent = "尚未選取粉絲專頁 — 請先完成步驟 1 的 Facebook 授權並點選要擷取的粉專。";
+          summary.textContent = "尚未選取粉絲專頁 — 請先完成步驟 1 的 Facebook 授權登入。";
           $("btnStartCrawl").disabled = true;
         }
       }
 
       async function renderCheckpoint() {
         const cp = await dbGetCheckpoint(getTargetKey());
-        const tag = $("cpStatusTag");
-        const detail = $("cpDetailText");
+        const tag = $("cpStatusTag"), detail = $("cpDetailText");
         tag.className = "status-tag";
-
         if (!cp) {
           tag.textContent = "待命";
-          detail.textContent = "尚無續傳檢查點（將從最新貼文開始）";
+          detail.textContent = "尚無續傳檢查點（將從最新貼文開始全量回溯）";
           $("kpiPagesFetched").textContent = "已擷取分頁：0 頁";
           return;
         }
@@ -2212,13 +1483,8 @@
 
       function renderPostsAndKpis() {
         const posts = sortPosts(appState.posts);
-        const byCat = {};
-        const byRoute = {};
         let totalImgs = 0, imgPosts = 0, totalVids = 0, oldest = null, newest = null;
-
         for (const p of posts) {
-          byCat[p.category || "其他"] = (byCat[p.category || "其他"] || 0) + 1;
-          byRoute[p.source_route || "graph_api"] = (byRoute[p.source_route || "graph_api"] || 0) + 1;
           const ic = (p.image_urls || []).length;
           totalImgs += ic;
           if (ic > 0) imgPosts += 1;
@@ -2234,37 +1500,24 @@
         $("kpiImagePosts").textContent = `含圖貼文：${imgPosts} 篇`;
         $("kpiTotalVideos").textContent = String(totalVids);
         $("kpiDateRange").textContent = oldest && newest ? `${oldest.slice(0, 10)} ~ ${newest.slice(0, 10)}` : "—";
-        $("kpiRouteBreakdown").textContent = Object.keys(byRoute).length
-          ? Object.entries(byRoute).map(([k, v]) => `${k}: ${v}`).join(" / ")
-          : "尚無資料";
-
-        const pillBox = $("categoryPills");
-        pillBox.innerHTML = "";
-        const catList = [["全部", posts.length], ...Object.entries(byCat).sort((a, b) => b[1] - a[1])];
-        for (const [cat, cnt] of catList) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `pill ${appState.activeCategory === cat ? "active" : ""}`;
-          btn.innerHTML = `${escapeHtml(cat)} <span class="pill-cnt">${cnt}</span>`;
-          btn.addEventListener("click", () => { appState.activeCategory = cat; renderPostsAndKpis(); });
-          pillBox.appendChild(btn);
-        }
 
         const q = appState.searchQuery.trim().toLowerCase();
         const filtered = posts.filter((p) => {
-          if (appState.activeCategory !== "全部" && p.category !== appState.activeCategory) return false;
-          if (q && !`${p.post_id} ${p.text} ${p.category} ${p.published_at || ""}`.toLowerCase().includes(q)) return false;
-          return true;
+          if (!q) return true;
+          return `${p.post_id} ${p.text} ${p.published_at || ""}`.toLowerCase().includes(q);
         });
+        $("postCountLabel").textContent = q
+          ? `符合 ${filtered.length} / 共 ${posts.length} 篇貼文`
+          : `共 ${posts.length} 篇貼文`;
 
         const listBox = $("postList");
         listBox.innerHTML = "";
         if (filtered.length === 0) {
-          listBox.innerHTML = `<div class="empty-state">
-            ${posts.length === 0
-              ? "目前尚無已收錄貼文。<br/>請在左側點 <strong>「使用 Facebook 帳號授權登入」</strong> 選取粉專，或切換右上角 <strong>「模擬授權測試」</strong> 立即體驗。"
-              : "目前篩選條件下沒有符合的貼文。"}
-          </div>`;
+          listBox.innerHTML = `<div class="empty-state">${
+            posts.length === 0
+              ? "目前尚無已收錄貼文。<br/>請於左側點 <strong>「使用 Facebook 帳號授權登入」</strong>，選取粉專後按下「開始擷取」。"
+              : "沒有符合搜尋關鍵字的貼文。"
+          }</div>`;
           return;
         }
 
@@ -2274,18 +1527,16 @@
           const thumbsHtml = (p.image_urls || []).slice(0, 8)
             .map((src, idx) => `<img class="thumb" src="${escapeHtml(src)}" alt="貼文附圖 ${idx + 1}" loading="lazy" referrerpolicy="no-referrer" data-full="${escapeHtml(src)}" data-title="${escapeHtml(p.post_id)} (${idx + 1}/${p.image_urls.length})" />`)
             .join("");
-          const extraImgs = (p.image_urls || []).length > 8 ? `<span style="align-self:center;font-size:12px;color:var(--ink-muted);">+${p.image_urls.length - 8} 張</span>` : "";
+          const extraImgs = (p.image_urls || []).length > 8
+            ? `<span style="align-self:center;font-size:12px;color:var(--ink-muted);">+${p.image_urls.length - 8} 張</span>`
+            : "";
           const videoLinks = (p.video_urls || []).length > 0
             ? `<div style="margin-bottom:8px;font-size:12px;">影片網址：${p.video_urls.map((v, i) => `<a href="${escapeHtml(v)}" target="_blank" rel="noopener">影片 ${i + 1} ↗</a>`).join(" ｜ ")}</div>`
             : "";
 
           card.innerHTML = `
             <div class="post-head">
-              <div class="post-tags">
-                <span class="cat-tag">${escapeHtml(p.category || "其他")}</span>
-                <span class="route-tag">${escapeHtml(p.source_route || "graph_api")}</span>
-                <span>ID: ${escapeHtml(p.post_id)}</span>
-              </div>
+              <span>貼文 ID: <code>${escapeHtml(p.post_id)}</code></span>
               <span>${escapeHtml((p.published_at || p.published_at_raw || "未知時間").replace("T", " ").slice(0, 19))}</span>
             </div>
             <p class="post-body">${escapeHtml(p.text || "（無文字內容）")}</p>
@@ -2303,35 +1554,35 @@
           `;
           listBox.appendChild(card);
         }
+
+        if (filtered.length > 120) {
+          const more = document.createElement("div");
+          more.className = "empty-state";
+          more.style.padding = "12px";
+          more.textContent = `畫面僅預覽最新 120 篇（共 ${filtered.length} 篇），匯出 JSON／CSV 將包含全部資料。`;
+          listBox.appendChild(more);
+        }
       }
 
       async function reloadFromDb() {
         appState.posts = await dbGetAllPosts();
-        appState.rules = await dbGetRules();
-        $("txtRulesEditor").value = JSON.stringify(appState.rules, null, 2);
         renderPostsAndKpis();
         await renderCheckpoint();
       }
 
       /* =====================================================================
-       * Graph API Crawl Orchestrator
+       * Graph API Backfill Collector (Fixed edge=posts, full backfill + resume)
        * ===================================================================== */
       async function runCrawl() {
         if (appState.running) return;
         const sel = appState.auth.selectedPage;
         if (!sel || !sel.access_token) {
-          alert("請先完成步驟 1 的 Facebook 授權並點選要擷取的粉絲專頁。");
+          alert("請先完成步驟 1 的 Facebook 授權並選取粉絲專頁。");
           return;
         }
 
-        const isDemo = Boolean(appState.auth.isDemo || appState.mode === "demo");
-        const apiVersion = $("selApiVersion").value;
         const pageId = sel.id;
         const token = sel.access_token;
-        const edge = $("selEdge").value;
-        const crawlMode = $("selCrawlMode").value;
-        const limit = Math.max(1, Math.min(100, Number($("inpLimit").value) || 25));
-        const maxPages = Number($("inpMaxPages").value) || 0;
         const since = $("inpSince").value.trim();
         const until = $("inpUntil").value.trim();
 
@@ -2354,44 +1605,44 @@
 
         let fields = cp.use_basic_fields ? BASIC_POST_FIELDS : FULL_POST_FIELDS;
         const buildInitialUrl = (f) => {
-          if (isDemo) return `https://demo.graph.local/${apiVersion}/${pageId}/${edge}?limit=${limit}`;
-          const qs = new URLSearchParams({ fields: f, limit: String(limit), access_token: token });
+          const qs = new URLSearchParams({
+            fields: f,
+            limit: String(FIXED_PAGE_LIMIT),
+            access_token: token,
+          });
           if (since) qs.set("since", since);
           if (until) qs.set("until", until);
-          return `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(pageId)}/${edge}?${qs.toString()}`;
+          return `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(pageId)}/${FIXED_EDGE}?${qs.toString()}`;
         };
 
         let nextUrl;
-        if (crawlMode === "backfill" && cp.next_url && ["paused", "in_progress", "error"].includes(cp.status)) {
-          nextUrl = isDemo ? cp.next_url : ensureTokenInUrl(cp.next_url, token);
-          appendLog(`從續傳點接續「${sel.name}」：已抓 ${cp.pages_fetched} 頁，Cursor=${cp.cursor || "-"}`, "ok");
+        if (cp.next_url && ["paused", "in_progress", "error"].includes(cp.status)) {
+          nextUrl = ensureTokenInUrl(cp.next_url, token);
+          appendLog(`從續傳點接續「${sel.name}」：已抓 ${cp.pages_fetched} 頁`, "ok");
         } else {
           nextUrl = buildInitialUrl(fields);
-          appendLog(`開始擷取粉專「${sel.name}」(${pageId}/${edge})，模式=${crawlMode}`, "info");
+          appendLog(`開始全量回溯粉專「${sel.name}」(${pageId}/posts${since || until ? `，區間 ${since || "不限"} ~ ${until || "不限"}` : ""})`, "info");
         }
 
         cp.status = "in_progress";
         await dbSaveCheckpoint(cp);
         await renderCheckpoint();
 
-        let pagesThisRun = 0;
-        let consecutiveSeen = 0;
         let stoppedReason = "completed";
 
         try {
           while (nextUrl) {
             if (appState.stopRequested) { stoppedReason = "paused_by_user"; break; }
-            if (maxPages > 0 && pagesThisRun >= maxPages) { stoppedReason = `reached_max_pages (${maxPages})`; break; }
 
             let respObj;
             let retryCount = 0;
             while (true) {
               try {
-                respObj = await fetchGraphJson(nextUrl, isDemo);
+                respObj = await fetchGraphJson(nextUrl);
                 break;
               } catch (err) {
                 if (err instanceof GraphApiError && PERMISSION_CODES.has(err.code) && fields !== BASIC_POST_FIELDS) {
-                  appendLog(`權限不足無法讀取互動數據（${err.message}），自動降級為基本貼文與圖片欄位。`, "warn");
+                  appendLog(`權限不足無法讀取部分互動數據（${err.message}），自動降級為基本貼文與圖片欄位。`, "warn");
                   fields = BASIC_POST_FIELDS;
                   cp.use_basic_fields = true;
                   nextUrl = buildInitialUrl(fields);
@@ -2399,7 +1650,7 @@
                   continue;
                 }
                 if (err instanceof GraphApiError && AUTH_CODES.has(err.code)) {
-                  appendLog(`授權權杖過期（code=${err.code}），已保存續傳點，請點「變更粉專」重新授權後繼續。`, "err");
+                  appendLog(`授權權杖已過期（code=${err.code}），已保存續傳點，請重新授權後再繼續。`, "err");
                   throw err;
                 }
                 if (err instanceof GraphApiError && RETRYABLE_CODES.has(err.code) && retryCount < 4) {
@@ -2420,35 +1671,25 @@
             const upcomingUrl = paging.next || null;
 
             let pageInserted = 0, pageUpdated = 0, pageSkipped = 0, interruptedMidPage = false;
-            const subFetcher = async (subUrl) => {
-              const target = isDemo ? subUrl : ensureTokenInUrl(subUrl, token);
-              return (await fetchGraphJson(target, isDemo)).data || {};
-            };
+            const subFetcher = async (subUrl) => (await fetchGraphJson(ensureTokenInUrl(subUrl, token))).data || {};
 
             for (const rawItem of items) {
               if (appState.stopRequested) { interruptedMidPage = true; stoppedReason = "paused_by_user"; break; }
-              const postObj = await graphItemToPost(rawItem, isDemo, subFetcher);
-              const res = await dbUpsertPost(postObj, appState.rules);
-              if (res.action === "inserted") { pageInserted++; consecutiveSeen = 0; }
-              else if (res.action === "updated") { pageUpdated++; consecutiveSeen = 0; }
-              else { pageSkipped++; consecutiveSeen++; }
+              const res = await dbUpsertPost(await graphItemToPost(rawItem, subFetcher));
+              if (res.action === "inserted") pageInserted++;
+              else if (res.action === "updated") pageUpdated++;
+              else pageSkipped++;
 
               if (res.post.published_at) {
                 if (!cp.oldest_published_at || res.post.published_at < cp.oldest_published_at) cp.oldest_published_at = res.post.published_at;
                 if (!cp.newest_published_at || res.post.published_at > cp.newest_published_at) cp.newest_published_at = res.post.published_at;
               }
-              if (crawlMode === "incremental" && consecutiveSeen >= 10) {
-                interruptedMidPage = true;
-                stoppedReason = "incremental_reached_existing";
-                break;
-              }
             }
 
-            pagesThisRun += 1;
             cp.pages_fetched = (cp.pages_fetched || 0) + 1;
             if (!interruptedMidPage) {
               cp.cursor = afterCursor;
-              cp.next_url = upcomingUrl ? (isDemo ? upcomingUrl : stripTokenFromUrl(upcomingUrl)) : null;
+              cp.next_url = upcomingUrl ? stripTokenFromUrl(upcomingUrl) : null;
             }
             await dbSaveCheckpoint(cp);
 
@@ -2462,13 +1703,13 @@
               break;
             }
             await sleep(respObj.usage >= 75 ? 10000 : 350);
-            nextUrl = isDemo ? upcomingUrl : ensureTokenInUrl(upcomingUrl, token);
+            nextUrl = ensureTokenInUrl(upcomingUrl, token);
           }
 
           cp.status = stoppedReason === "completed" ? "completed" : "paused";
           await dbSaveCheckpoint(cp);
           appendLog(
-            stoppedReason === "completed" ? "全部歷史分頁擷取完成！" : `已安全暫停（${stoppedReason}），隨時可從斷點接續。`,
+            stoppedReason === "completed" ? "全部歷史分頁擷取完成！" : "已暫停並保存續傳點，下次點「開始／從續傳點繼續」即可接續。",
             stoppedReason === "completed" ? "ok" : "warn"
           );
         } catch (err) {
@@ -2490,11 +1731,12 @@
        * ===================================================================== */
       function buildJsonString(posts) {
         const sorted = sortPosts(posts);
-        const byCat = {};
-        for (const p of sorted) byCat[p.category || "其他"] = (byCat[p.category || "其他"] || 0) + 1;
         return JSON.stringify({
-          meta: { exported_at: utcNowIso(), total_posts: sorted.length, by_category: byCat },
-          posts: sorted.map(({ raw_metadata, updated_at, ...rest }) => rest),
+          meta: {
+            exported_at: utcNowIso(),
+            total_posts: sorted.length,
+          },
+          posts: sorted.map(({ updated_at, ...rest }) => rest),
         }, null, 2);
       }
 
@@ -2503,17 +1745,17 @@
         const fields = chineseHeaders
           ? [
               ["post_id", "貼文ID"], ["published_at", "發布時間"], ["permalink_url", "原始網址"],
-              ["category", "貼文分類"], ["categories", "所有分類標籤"], ["text", "貼文文字"],
-              ["image_count", "圖片數量"], ["image_urls", "圖片網址"], ["video_count", "影片數量"],
-              ["video_urls", "影片網址"], ["likes_count", "按讚數"], ["comments_count", "留言數"],
-              ["shares_count", "分享數"], ["source_route", "擷取路線"], ["collected_at", "擷取時間"]
+              ["text", "貼文文字"], ["image_count", "圖片數量"], ["image_urls", "圖片網址"],
+              ["video_count", "影片數量"], ["video_urls", "影片網址"],
+              ["likes_count", "按讚數"], ["comments_count", "留言數"], ["shares_count", "分享數"],
+              ["collected_at", "擷取時間"]
             ]
           : [
               ["post_id", "post_id"], ["published_at", "published_at"], ["permalink_url", "permalink_url"],
-              ["category", "category"], ["categories", "categories"], ["text", "text"],
-              ["image_count", "image_count"], ["image_urls", "image_urls"], ["video_count", "video_count"],
-              ["video_urls", "video_urls"], ["likes_count", "likes_count"], ["comments_count", "comments_count"],
-              ["shares_count", "shares_count"], ["source_route", "source_route"], ["collected_at", "collected_at"]
+              ["text", "text"], ["image_count", "image_count"], ["image_urls", "image_urls"],
+              ["video_count", "video_count"], ["video_urls", "video_urls"],
+              ["likes_count", "likes_count"], ["comments_count", "comments_count"], ["shares_count", "shares_count"],
+              ["collected_at", "collected_at"]
             ];
         const esc = (v) => {
           const s = v === null || v === undefined ? "" : String(v);
@@ -2522,13 +1764,17 @@
         const rows = [fields.map(([, label]) => esc(label)).join(",")];
         for (const p of sorted) {
           const flat = {
-            post_id: p.post_id, published_at: p.published_at || p.published_at_raw || "",
-            permalink_url: p.permalink_url || "", category: p.category || "其他",
-            categories: (p.categories || []).join(" | "), text: p.text || "",
-            image_count: (p.image_urls || []).length, image_urls: (p.image_urls || []).join(" | "),
-            video_count: (p.video_urls || []).length, video_urls: (p.video_urls || []).join(" | "),
-            likes_count: p.likes_count ?? "", comments_count: p.comments_count ?? "",
-            shares_count: p.shares_count ?? "", source_route: p.source_route || "graph_api",
+            post_id: p.post_id,
+            published_at: p.published_at || p.published_at_raw || "",
+            permalink_url: p.permalink_url || "",
+            text: p.text || "",
+            image_count: (p.image_urls || []).length,
+            image_urls: (p.image_urls || []).join(" | "),
+            video_count: (p.video_urls || []).length,
+            video_urls: (p.video_urls || []).join(" | "),
+            likes_count: p.likes_count ?? "",
+            comments_count: p.comments_count ?? "",
+            shares_count: p.shares_count ?? "",
             collected_at: p.collected_at || "",
           };
           rows.push(fields.map(([k]) => esc(flat[k])).join(","));
@@ -2538,7 +1784,6 @@
 
       const safeSeg = (s) => String(s || "unknown").replace(/[^0-9A-Za-z._-]+/g, "_").slice(0, 70) || "unknown";
       function guessExt(mime, url) {
-        if (mime.includes("svg")) return ".svg";
         if (mime.includes("png")) return ".png";
         if (mime.includes("webp")) return ".webp";
         if (mime.includes("gif")) return ".gif";
@@ -2561,29 +1806,24 @@
         $("btnDownloadZip").disabled = true;
 
         const entries = [];
-        let okCount = 0, corsFail = 0;
+        let okCount = 0;
         for (let i = 0; i < tasks.length; i++) {
           const t = tasks[i];
-          msgBox.textContent = `正在抓取圖片 (${i + 1}/${tasks.length})... 成功 ${okCount} / 略過 ${corsFail}`;
+          msgBox.textContent = `正在抓取圖片 (${i + 1}/${tasks.length})...`;
           try {
-            let bytes, mime = "image/jpeg";
-            if (t.url.startsWith("data:image/svg+xml;charset=utf-8,")) {
-              bytes = new TextEncoder().encode(decodeURIComponent(t.url.slice("data:image/svg+xml;charset=utf-8,".length)));
-              mime = "image/svg+xml";
-            } else {
-              const resp = await fetch(t.url, { mode: "cors" });
-              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-              mime = resp.headers.get("content-type") || "image/jpeg";
-              bytes = new Uint8Array(await resp.arrayBuffer());
-            }
+            const resp = await fetch(t.url, { mode: "cors" });
+            if (!resp.ok) throw new Error();
+            const mime = resp.headers.get("content-type") || "image/jpeg";
+            const bytes = new Uint8Array(await resp.arrayBuffer());
             entries.push({ name: `${t.folder}/${String(t.index).padStart(3, "0")}${guessExt(mime, t.url)}`, bytes });
-            okCount += 1;
-          } catch { corsFail += 1; }
+            okCount++;
+          } catch {}
         }
+
         $("btnDownloadZip").disabled = false;
         if (entries.length === 0) {
           msgBox.className = "notice notice-err mt-8";
-          msgBox.innerHTML = "Facebook 圖片伺服器阻擋瀏覽器跨網域抓取，請改點下方 <strong>Windows (.bat)</strong> 或 <strong>macOS/Linux (.sh)</strong>（使用系統內建 curl，免裝 Python）下載全部原圖！";
+          msgBox.innerHTML = "Facebook 圖片伺服器阻擋瀏覽器跨網域抓取，請改點下方 <strong>Windows (.bat)</strong> 或 <strong>macOS/Linux (.sh)</strong>（系統內建 curl，免裝 Python）下載全部原圖！";
           return;
         }
         const fn = `TaiwanHope_Images_${timeSlug()}.zip`;
@@ -2594,9 +1834,7 @@
 
       function buildCurlScript(isWindows) {
         const posts = sortPosts(appState.posts);
-        const lines = isWindows
-          ? ["@echo off", "chcp 65001 >nul", "echo 開始下載希望義工團貼文圖片（使用系統內建 curl，免安裝 Python）..."]
-          : ["#!/usr/bin/env bash", "set -e", 'echo "開始下載希望義工團貼文圖片（使用系統內建 curl，免安裝 Python）..."'];
+        const lines = isWindows ? ["@echo off", "chcp 65001 >nul"] : ["#!/usr/bin/env bash", "set -e"];
         let count = 0;
         for (const p of posts) {
           const month = /^\d{4}-\d{2}/.test(p.published_at || "") ? p.published_at.slice(0, 7) : "undated";
@@ -2612,10 +1850,7 @@
               : `[ -f "${outPath}" ] || curl -fsSL "${u}" -o "${outPath}"`);
           });
         }
-        if (count === 0) {
-          alert("目前沒有外部 http(s) 圖片網址可產生腳本（模擬測試模式請直接點「打包下載圖片 ZIP」）。");
-          return null;
-        }
+        if (count === 0) { alert("目前沒有外部圖片網址可產生腳本。"); return null; }
         lines.push(isWindows ? "echo 全部完成！ && pause" : 'echo "全部圖片下載完成！"');
         return lines.join(isWindows ? "\r\n" : "\n") + "\n";
       }
@@ -2624,169 +1859,62 @@
         const posts = sortPosts(appState.posts);
         const items = posts.filter((p) => (p.image_urls || []).length > 0).map((p) => {
           const imgs = p.image_urls.map((u) => `<a href="${escapeHtml(u)}" target="_blank"><img src="${escapeHtml(u)}" referrerpolicy="no-referrer" style="width:180px;height:180px;object-fit:cover;border-radius:8px;border:1px solid #ddd;"/></a>`).join("");
-          return `<section style="background:#fff;border:1px solid #e2e2e2;border-radius:12px;padding:16px;margin-bottom:16px;">
-            <div style="font-size:13px;color:#555;margin-bottom:6px;"><strong>${escapeHtml(p.category)}</strong> ｜ ${escapeHtml(p.published_at || "")} ｜ <a href="${escapeHtml(p.permalink_url)}" target="_blank">原始貼文</a></div>
-            <p style="white-space:pre-wrap;margin:0 0 12px;">${escapeHtml(p.text)}</p>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;">${imgs}</div>
-          </section>`;
+          return `<section style="background:#fff;border:1px solid #e2e2e2;border-radius:12px;padding:16px;margin-bottom:16px;"><div style="font-size:13px;color:#555;margin-bottom:6px;">${escapeHtml(p.published_at || "")} ｜ <a href="${escapeHtml(p.permalink_url)}" target="_blank">原始貼文</a></div><p style="white-space:pre-wrap;margin:0 0 12px;">${escapeHtml(p.text)}</p><div style="display:flex;flex-wrap:wrap;gap:10px;">${imgs}</div></section>`;
         }).join("\n");
         return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>希望義工團 FB 貼文圖庫</title></head><body style="max-width:1000px;margin:24px auto;padding:0 16px;font-family:sans-serif;background:#f6f5f1;"><h1>希望義工團 FB 貼文圖庫（共 ${posts.length} 篇）</h1>${items}</body></html>`;
       }
 
       /* =====================================================================
-       * Mode Switching & Event Bindings
+       * Event Bindings
        * ===================================================================== */
-      function setMode(mode) {
-        appState.mode = mode;
-        $("btnModeLive").classList.toggle("active", mode === "live");
-        $("btnModeDemo").classList.toggle("active", mode === "demo");
-        $("btnModeLive").setAttribute("aria-selected", String(mode === "live"));
-        $("btnModeDemo").setAttribute("aria-selected", String(mode === "demo"));
-        $("demoBanner").classList.toggle("hidden", mode !== "demo");
-        $("liveAppConfigBox").classList.toggle("hidden", mode === "demo");
-        $("manualFallbackDetails").classList.toggle("hidden", mode === "demo");
-        $("fileProtocolWarn").classList.toggle("hidden", mode === "demo" || window.location.protocol !== "file:");
-
-        // If switching between live & demo while logged in under the other mode, clear session cleanly
-        if (appState.auth.isLoggedIn && appState.auth.isDemo !== (mode === "demo")) {
-          logoutAuth();
-        } else {
-          renderAuthState();
-          renderCheckpoint();
-        }
-      }
-
-      function startStandardOauth(rerequest = false) {
-        if (appState.mode === "demo") {
-          runDemoOauthLogin();
-          return;
-        }
+      function startOauth(rerequest = false) {
         if (window.location.protocol === "file:") {
-          showAuthNotice("Meta OAuth 不支援 file:// 本機檔案跳轉。請將本網頁上傳至 Cloudflare Pages／GitHub Pages（HTTPS）後再授權，或切換至右上角「模擬授權測試」。", "warn");
+          showAuthNotice("Meta OAuth 不支援 file:// 本機檔案跳轉，請部署至 https://（如 Cloudflare Pages／GitHub Pages）後再登入。", "warn");
           return;
         }
-        const appId = $("inpAppId").value.trim();
-        const configId = $("inpConfigId").value.trim();
-        if (!appId) {
-          $("appConfigDetails").open = true;
-          showAuthNotice("請先展開上方「Meta 應用程式設定」填入您的公開 Meta App ID。", "err");
-          $("inpAppId").focus();
-          return;
-        }
-        localStorage.setItem("th_meta_app_id", appId);
-        if (configId) localStorage.setItem("th_meta_config_id", configId);
-        else localStorage.removeItem("th_meta_config_id");
-
-        const oauthUrl = buildFacebookOauthUrl({
-          appId,
-          configId,
-          apiVersion: $("selApiVersion").value,
-          rerequest,
-        });
-        appendLog(`導向 Meta 標準 OAuth 授權頁面（App ID: ${appId}）...`, "info");
-        window.location.assign(oauthUrl);
+        window.location.assign(buildFacebookOauthUrl(rerequest));
       }
 
-      $("btnModeLive").addEventListener("click", () => setMode("live"));
-      $("btnModeDemo").addEventListener("click", () => setMode("demo"));
-      $("btnFbOauthLogin").addEventListener("click", () => startStandardOauth(false));
-      $("btnReauthorize").addEventListener("click", () => startStandardOauth(true));
+      $("btnFbOauthLogin").addEventListener("click", () => startOauth(false));
+      $("btnReauthorize").addEventListener("click", () => startOauth(true));
       $("btnLogout").addEventListener("click", logoutAuth);
-
       $("btnRefreshPages").addEventListener("click", async () => {
-        if (appState.auth.isDemo) {
-          await runDemoOauthLogin();
-          return;
-        }
         if (!appState.auth.userToken) return;
-        try {
-          await loadAuthorizedSessionFromUserToken(appState.auth.userToken);
-        } catch (err) {
-          showAuthNotice(`重新整理粉專失敗：${err.message}`, "err");
-        }
-      });
-
-      $("btnCopyRedirectUri").addEventListener("click", async () => {
-        const uri = getCleanRedirectUri();
-        try {
-          await navigator.clipboard.writeText(uri);
-          showAuthNotice(`已複製 OAuth Redirect URI：<code>${escapeHtml(uri)}</code>`, "ok");
-        } catch {
-          prompt("請手動複製此 Redirect URI：", uri);
-        }
-      });
-
-      $("btnCopyShareLink").addEventListener("click", async () => {
-        const appId = $("inpAppId").value.trim();
-        if (!appId) return alert("請先輸入 Meta App ID 再產生測試分享連結。");
-        localStorage.setItem("th_meta_app_id", appId);
-        const cfgId = $("inpConfigId").value.trim();
-        const qs = new URLSearchParams({ app_id: appId });
-        if (cfgId) qs.set("config_id", cfgId);
-        const shareUrl = `${getCleanRedirectUri()}?${qs.toString()}`;
-        try {
-          await navigator.clipboard.writeText(shareUrl);
-          showAuthNotice("已複製測試分享連結！將此網址傳給測試者，對方打開只需直接點 Facebook 授權登入即可。", "ok");
-        } catch {
-          prompt("請複製以下測試分享連結：", shareUrl);
-        }
-      });
-
-      $("inpAppId").addEventListener("change", () => {
-        const v = $("inpAppId").value.trim();
-        if (v) localStorage.setItem("th_meta_app_id", v);
-        else localStorage.removeItem("th_meta_app_id");
-      });
-
-      $("btnApplyManualToken").addEventListener("click", async () => {
-        const pid = $("inpManualPageId").value.trim();
-        const tok = $("inpManualToken").value.trim();
-        const ver = $("selApiVersion").value;
-        if (!pid || !tok) return alert("請填入粉專 ID 與 Page Access Token。");
-        try {
-          const { data } = await fetchGraphJson(`https://graph.facebook.com/${ver}/${encodeURIComponent(pid)}?fields=id,name,username,category,link,fan_count,picture{url}&access_token=${encodeURIComponent(tok)}`, false);
-          const page = { ...data, access_token: tok, tasks: ["MANUAL_PAGE_TOKEN"] };
-          appState.auth.isLoggedIn = true;
-          appState.auth.isDemo = false;
-          appState.auth.user = { id: data.id, name: `${data.name}（手動 Page Token）`, picture: data.picture?.data?.url || null };
-          appState.auth.permissions = [{ permission: "pages_read_engagement", status: "granted" }];
-          appState.auth.pages = [page];
-          selectAuthorizedPage(page);
-          showAuthNotice(`手動 Token 驗證成功！已載入粉專「${escapeHtml(data.name)}」。`, "ok");
-        } catch (err) {
-          showAuthNotice(`手動 Token 驗證失敗：${err.message}`, "err");
-        }
+        try { await loadAuthorizedSession(appState.auth.userToken); }
+        catch (err) { showAuthNotice(`重新整理粉專失敗：${err.message}`, "err"); }
       });
 
       $("btnStartCrawl").addEventListener("click", runCrawl);
       $("btnPauseCrawl").addEventListener("click", () => {
         appState.stopRequested = true;
-        appendLog("已收到暫停請求，目前貼文寫入後將保存 Cursor 並安全暫停...", "warn");
+        appendLog("已收到暫停請求，目前貼文寫入後將保存續傳點...", "warn");
       });
       $("btnResetCheckpoint").addEventListener("click", async () => {
         await dbDeleteCheckpoint(getTargetKey());
         await renderCheckpoint();
-        appendLog("已重置目前粉專的續傳檢查點。", "info");
+        appendLog("已重置目前查詢區間的續傳檢查點。", "info");
       });
       $("btnClearDb").addEventListener("click", async () => {
-        if (!confirm("確定要清空本網頁內儲存的所有貼文與續傳檢查點嗎？")) return;
+        if (!confirm("確定要清空所有已收錄貼文與續傳紀錄嗎？")) return;
         await dbClearAll();
-        appState.activeCategory = "全部";
         await reloadFromDb();
-        appendLog("已清空本機 IndexedDB 資料。", "warn");
+        appendLog("已清空本機資料庫。", "warn");
       });
+
+      $("inpSince").addEventListener("change", renderCheckpoint);
+      $("inpUntil").addEventListener("change", renderCheckpoint);
 
       $("btnExportJson").addEventListener("click", () => {
         if (appState.posts.length === 0) return alert("尚無貼文可匯出。");
-        const fn = `taiwanhope_graph_posts_${timeSlug()}.json`;
+        const fn = `taiwanhope_posts_${timeSlug()}.json`;
         triggerDownload(buildJsonString(appState.posts), fn, "application/json;charset=utf-8");
         appendLog(`已匯出 JSON：${fn}（共 ${appState.posts.length} 篇）`, "ok");
       });
       $("btnExportCsv").addEventListener("click", () => {
         if (appState.posts.length === 0) return alert("尚無貼文可匯出。");
-        const fn = `taiwanhope_graph_posts_${timeSlug()}.csv`;
+        const fn = `taiwanhope_posts_${timeSlug()}.csv`;
         triggerDownload(buildCsvString(appState.posts, $("chkCsvZh").checked), fn, "text/csv;charset=utf-8");
-        appendLog(`已匯出 CSV：${fn}（共 ${appState.posts.length} 篇，UTF-8 BOM）`, "ok");
+        appendLog(`已匯出 CSV：${fn}（共 ${appState.posts.length} 篇）`, "ok");
       });
       $("btnDownloadZip").addEventListener("click", downloadImagesAsZip);
       $("btnExportGallery").addEventListener("click", () => {
@@ -2811,7 +1939,7 @@
           const arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed.posts) ? parsed.posts : [];
           let ins = 0, upd = 0, skp = 0;
           for (const item of arr) {
-            const r = await dbUpsertPost(item, appState.rules);
+            const r = await dbUpsertPost(item);
             if (r.action === "inserted") ins++;
             else if (r.action === "updated") upd++;
             else skp++;
@@ -2824,7 +1952,7 @@
       });
 
       $("inpSearch").addEventListener("input", (e) => { appState.searchQuery = e.target.value; renderPostsAndKpis(); });
-      $("selEdge").addEventListener("change", renderCheckpoint);
+      $("btnClearLog").addEventListener("click", () => { $("consoleLog").innerHTML = ""; });
 
       document.querySelectorAll(".tab-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -2835,64 +1963,26 @@
         });
       });
 
-      $("btnSaveRules").addEventListener("click", async () => {
-        try {
-          const parsed = JSON.parse($("txtRulesEditor").value);
-          await dbSaveRules(parsed);
-          appState.rules = parsed;
-          const all = await dbGetAllPosts();
-          const db = await openDb();
-          const tx = db.transaction("posts", "readwrite");
-          const store = tx.objectStore("posts");
-          for (const p of all) { classifyPost(p, parsed); store.put(p); }
-          await idbTx(tx);
-          await reloadFromDb();
-          appendLog(`已更新分類規則並重新分類 ${all.length} 篇貼文。`, "ok");
-        } catch (err) { alert(`JSON 格式錯誤：${err.message}`); }
-      });
-      $("btnResetRules").addEventListener("click", async () => {
-        await dbSaveRules(DEFAULT_CATEGORY_CONFIG);
-        $("txtRulesEditor").value = JSON.stringify(DEFAULT_CATEGORY_CONFIG, null, 2);
-        $("btnSaveRules").click();
-      });
-      $("btnClearLog").addEventListener("click", () => { $("consoleLog").innerHTML = ""; });
-
       $("postList").addEventListener("click", (e) => {
         const img = e.target.closest("img.thumb");
         if (!img) return;
         $("modalImg").src = img.dataset.full;
         $("modalTitle").textContent = img.dataset.title || "圖片預覽";
         $("modalOpenOriginal").href = img.dataset.full;
-        $("modalCaption").textContent = img.dataset.full.startsWith("data:") ? "模擬測試示範圖" : "Facebook 原圖連結";
         $("imgModal").classList.remove("hidden");
       });
       $("btnCloseModal").addEventListener("click", () => $("imgModal").classList.add("hidden"));
       $("imgModal").addEventListener("click", (e) => { if (e.target === $("imgModal")) $("imgModal").classList.add("hidden"); });
 
       /* =====================================================================
-       * Boot Sequence
+       * Boot
        * ===================================================================== */
       async function boot() {
-        $("txtRedirectUri").textContent = getCleanRedirectUri();
-        if (window.location.protocol === "file:") {
-          $("fileProtocolWarn").classList.remove("hidden");
-        }
-
-        // First process URL query (?app_id=...) and any OAuth #access_token callback
-        await handleOauthRedirectCallback();
-
-        const resolvedAppId = DEFAULT_META_APP_ID || localStorage.getItem("th_meta_app_id") || "";
-        const resolvedCfgId = DEFAULT_BUSINESS_CONFIG_ID || localStorage.getItem("th_meta_config_id") || "";
-        $("inpAppId").value = resolvedAppId;
-        $("inpConfigId").value = resolvedCfgId;
-        if (resolvedAppId) {
-          $("appConfigDetails").open = false;
-          $("appConfigSummary").textContent = `Meta 應用程式已就緒（App ID: ${resolvedAppId}，點此檢視或修改）`;
-        }
-
+        if (window.location.protocol === "file:") $("fileProtocolWarn").classList.remove("hidden");
+        await handleOauthCallback();
         await reloadFromDb();
         renderAuthState();
-        appendLog("頁面已就緒。請點擊「使用 Facebook 帳號授權登入」自動列出已授權粉專，或切換右上角「模擬授權測試」。", "info");
+        appendLog(`已就緒（App ID: ${META_APP_ID}，端點固定為 posts，全量回溯續傳模式）。`, "info");
       }
 
       boot();
