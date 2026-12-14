@@ -163,7 +163,9 @@
       font-weight: 600;
       color: var(--ink-secondary);
     }
-    .field input[type="date"] {
+    .field input[type="date"],
+    .field input[type="text"],
+    .field input[type="password"] {
       width: 100%;
       padding: 8px 10px;
       border: 1px solid var(--border-strong);
@@ -173,10 +175,31 @@
       font-size: 13px;
       font-family: inherit;
     }
+    .field input[readonly] {
+      background: var(--surface-soft);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
     .field input:focus {
       outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+
+    .input-with-btn { display: flex; gap: 6px; align-items: center; }
+    .input-with-btn input { flex: 1; min-width: 0; }
+
+    details.token-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      background: var(--surface-soft);
+    }
+    details.token-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
     }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -615,6 +638,29 @@
           </div>
 
           <div id="authorizedPagesList" class="page-cards"></div>
+
+          <details id="tokenViewerDetails" class="token-box mt-12">
+            <summary>檢視目前授權 Token（僅顯示於您的本機畫面）</summary>
+            <div class="notice notice-warn mt-8" style="margin-bottom:10px;">
+              <strong>安全提醒：</strong>以下 Token 僅保留於您目前的瀏覽器記憶體中，不會傳送至任何伺服器。請妥善保管，切勿隨意分享給不信任的對象；您可隨時在 Facebook「企業整合」設定中撤銷權限。
+            </div>
+            <div class="field">
+              <label for="inpDisplayPageToken">已選取粉專的 Page Access Token</label>
+              <div class="input-with-btn">
+                <input type="password" id="inpDisplayPageToken" readonly placeholder="請先點選上方粉絲專頁" />
+                <button type="button" id="btnTogglePageToken" class="btn btn-outline btn-sm">顯示</button>
+                <button type="button" id="btnCopyPageToken" class="btn btn-outline btn-sm">複製</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="inpDisplayUserToken">目前登入者的 User Access Token</label>
+              <div class="input-with-btn">
+                <input type="password" id="inpDisplayUserToken" readonly placeholder="尚未取得" />
+                <button type="button" id="btnToggleUserToken" class="btn btn-outline btn-sm">顯示</button>
+                <button type="button" id="btnCopyUserToken" class="btn btn-outline btn-sm">複製</button>
+              </div>
+            </div>
+          </details>
         </div>
 
         <div id="authStatusNotice" class="notice hidden mt-8"></div>
@@ -1372,6 +1418,13 @@
           isLoggedIn: false, userToken: "", expiresAt: null,
           user: null, permissions: [], pages: [], selectedPage: null,
         };
+        $("inpDisplayPageToken").value = "";
+        $("inpDisplayPageToken").type = "password";
+        $("btnTogglePageToken").textContent = "顯示";
+        $("inpDisplayUserToken").value = "";
+        $("inpDisplayUserToken").type = "password";
+        $("btnToggleUserToken").textContent = "顯示";
+        $("tokenViewerDetails").open = false;
         hideAuthNotice();
         renderAuthState();
         renderCheckpoint();
@@ -1446,6 +1499,9 @@
               list.appendChild(btn);
             }
           }
+
+          $("inpDisplayUserToken").value = a.userToken || "";
+          $("inpDisplayPageToken").value = a.selectedPage?.access_token || "";
         }
 
         const sel = a.selectedPage;
@@ -1883,6 +1939,33 @@
         try { await loadAuthorizedSession(appState.auth.userToken); }
         catch (err) { showAuthNotice(`重新整理粉專失敗：${err.message}`, "err"); }
       });
+
+      function bindTokenToggleAndCopy(inputId, toggleBtnId, copyBtnId, label) {
+        $(toggleBtnId).addEventListener("click", () => {
+          const inp = $(inputId);
+          const showing = inp.type === "text";
+          inp.type = showing ? "password" : "text";
+          $(toggleBtnId).textContent = showing ? "顯示" : "隱藏";
+        });
+        $(copyBtnId).addEventListener("click", async () => {
+          const val = $(inputId).value;
+          if (!val) return alert(`目前尚無可複製的 ${label}。`);
+          try {
+            await navigator.clipboard.writeText(val);
+            showAuthNotice(`已複製 ${label} 至您的剪貼簿（僅於本機操作，未傳送至任何伺服器）。`, "ok");
+          } catch {
+            const inp = $(inputId);
+            inp.type = "text";
+            $(toggleBtnId).textContent = "隱藏";
+            inp.select();
+            document.execCommand("copy");
+            showAuthNotice(`已複製 ${label} 至您的剪貼簿。`, "ok");
+          }
+        });
+      }
+
+      bindTokenToggleAndCopy("inpDisplayPageToken", "btnTogglePageToken", "btnCopyPageToken", "Page Access Token");
+      bindTokenToggleAndCopy("inpDisplayUserToken", "btnToggleUserToken", "btnCopyUserToken", "User Access Token");
 
       $("btnStartCrawl").addEventListener("click", runCrawl);
       $("btnPauseCrawl").addEventListener("click", () => {
