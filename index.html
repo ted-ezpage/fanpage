@@ -597,7 +597,7 @@
         </div>
 
         <div id="fileProtocolWarn" class="notice notice-warn hidden" style="margin-bottom:12px;">
-          <strong>提醒：</strong>目前以本機檔案（<code>file://</code>）開啟，Meta OAuth 授權必須在 <code>https://</code>（如 Cloudflare Pages／GitHub Pages）或 <code>http://localhost</code> 網址下運作。
+          <strong>提醒：</strong>目前以本機檔案（<code>file://</code>）開啟，Meta OAuth 按鈕需在 <code>https://</code> 網址下運作；但您仍可直接展開下方「貼上 User Access Token」於本機立即執行擷取。
         </div>
 
         <!-- Logged Out View -->
@@ -611,6 +611,23 @@
           <p style="margin:9px 0 0;font-size:12px;color:var(--ink-muted);">
             登入並勾選您管理的粉絲專頁後，系統將自動載入粉專清單（僅請求唯讀權限：<code>pages_show_list</code>、<code>pages_read_engagement</code>、<code>pages_read_user_content</code>）。
           </p>
+
+          <details id="manualTokenDetails" class="token-box mt-12">
+            <summary>或直接貼上 User Access Token 載入（免 OAuth 跳轉）</summary>
+            <div class="field mt-8">
+              <label for="inpManualUserToken">User Access Token（亦相容 Page Access Token）</label>
+              <div class="input-with-btn">
+                <input type="password" id="inpManualUserToken" autocomplete="off" spellcheck="false" placeholder="貼上 EAA... 開頭的 Access Token" />
+                <button type="button" id="btnToggleManualToken" class="btn btn-outline btn-sm">顯示</button>
+              </div>
+            </div>
+            <div class="btn-row mt-8">
+              <button type="button" id="btnLoadManualToken" class="btn btn-primary btn-sm" style="flex:1;">使用此 Token 載入粉專</button>
+            </div>
+            <p style="margin:7px 0 0;font-size:11.5px;color:var(--ink-muted);">
+              Token 僅保留於目前瀏覽器記憶體並直接呼叫 Meta Graph API，不會儲存於本機硬碟或傳送至第三方伺服器；登出或關閉分頁即清除。
+            </p>
+          </details>
         </div>
 
         <!-- Logged In View -->
@@ -818,6 +835,7 @@
        * Fixed Configuration
        * ===================================================================== */
       const META_APP_ID = "417424601324438";
+      const DEFAULT_TARGET_PAGE_ID = "105249421601198";
       const GRAPH_API_VERSION = "v25.0";
       const FIXED_EDGE = "posts";
       const FIXED_PAGE_LIMIT = 25;
@@ -1155,23 +1173,135 @@
         return `https://www.facebook.com/${GRAPH_API_VERSION}/dialog/oauth?${params.toString()}`;
       }
 
-      async function loadAuthorizedSession(userToken, expiresInSec = null) {
-        appState.auth.userToken = userToken;
-        appState.auth.expiresAt = expiresInSec ? Date.now() + Number(expiresInSec) * 1000 : null;
-        showAuthNotice("正在向 Meta Graph API 讀取您的授權狀態與可存取粉絲專頁清單...", "info");
-
-        const [meRes, permRes] = await Promise.all([
-          fetchGraphJson(`https://graph.facebook.com/${GRAPH_API_VERSION}/me?fields=id,name,picture{url}&access_token=${encodeURIComponent(userToken)}`),
-          fetchGraphJson(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/permissions?access_token=${encodeURIComponent(userToken)}`),
-        ]);
-
-        const pages = [];
-        let accUrl = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/accounts?fields=id,name,username,category,link,fan_count,picture{url},tasks,access_token&limit=100&access_token=${encodeURIComponent(userToken)}`;
-        while (accUrl) {
-          const accRes = await fetchGraphJson(accUrl);
-          pages.push(...(accRes.data?.data || []));
-          accUrl = accRes.data?.paging?.next || null;
+      async function fetchAuthorizedAccounts(userToken) {
+        const fieldSets = [
+          "id,name,username,category,link,fan_count,picture{url},tasks,access_token",
+          "id,name,access_token",
+        ];
+        let lastErr = null;
+        for (let i = 0; i < fieldSets.length; i++) {
+          const pages = [];
+          try {
+            let accUrl = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/accounts?fields=${encodeURIComponent(fieldSets[i])}&limit=100&access_token=${encodeURIComponent(userToken)}`;
+            while (accUrl) {
+              const accRes = await fetchGraphJson(accUrl);
+              pages.push(...(accRes.data?.data || []));
+              accUrl = accRes.data?.paging?.next || null;
+            }
+            if (i > 0) appendLog("改以最簡欄位讀取 /me/accounts 成功。", "warn");
+            return { pages, error: null };
+          } catch (err) {
+            lastErr = err;
+            if (i === 0) {
+              appendLog(`/me/accounts 完整欄位讀取失敗（${err.message}），改以最簡欄位重試...`, "warn");
+            }
+          }
         }
+        return { pages: [], error: lastErr };
+      }
+
+      async function fetchDirectPageById(pageId, userToken) {
+        const fieldSets = [
+          "id,name,username,category,link,fan_count,picture{url},access_token",
+          "id,name,access_token",
+        ];
+        let lastErr = null;
+        for (let i = 0; i < fieldSets.length; i++) {
+          try {
+            const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(pageId)}?fields=${encodeURIComponent(fieldSets[i])}&access_token=${encodeURIComponent(userToken)}`;
+            const res = await fetchGraphJson(url);
+            if (res.data && res.data.id && res.data.access_token) {
+              return { page: { ...res.data, _viaDirectLookup: true }, error: null };
+            }
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        return { page: null, error: lastErr };
+      }
+
+      async function loadAuthorizedSession(userToken, expiresInSec = null, authSource = null) {
+        const cleanToken = String(userToken || "").trim();
+        if (!cleanToken) throw new Error("請輸入有效的 Access Token。");
+
+        appState.auth.userToken = cleanToken;
+        if (authSource) appState.auth.source = authSource;
+        else if (!appState.auth.source) appState.auth.source = "oauth";
+        if (expiresInSec) {
+          appState.auth.expiresAt = Date.now() + Number(expiresInSec) * 1000;
+        }
+        showAuthNotice("正在向 Meta Graph API 讀取授權狀態與可存取粉絲專頁清單...", "info");
+
+        let meRes;
+        try {
+          meRes = await fetchGraphJson(`https://graph.facebook.com/${GRAPH_API_VERSION}/me?fields=id,name,picture{url}&access_token=${encodeURIComponent(cleanToken)}`);
+        } catch {
+          meRes = await fetchGraphJson(`https://graph.facebook.com/${GRAPH_API_VERSION}/me?fields=id,name&access_token=${encodeURIComponent(cleanToken)}`);
+        }
+
+        let permRes = null;
+        let isDirectPageToken = false;
+        try {
+          permRes = await fetchGraphJson(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/permissions?access_token=${encodeURIComponent(cleanToken)}`);
+        } catch (err) {
+          if (err instanceof GraphApiError && (err.code === 100 || String(err.message || "").toLowerCase().includes("page"))) {
+            isDirectPageToken = true;
+          } else {
+            throw err;
+          }
+        }
+
+        if (isDirectPageToken) {
+          const directPage = {
+            id: meRes.data?.id || DEFAULT_TARGET_PAGE_ID,
+            name: meRes.data?.name || "已載入粉絲專頁",
+            picture: meRes.data?.picture || null,
+            access_token: cleanToken,
+          };
+          appState.auth.isLoggedIn = true;
+          appState.auth.source = "manual_page_token";
+          appState.auth.userToken = "";
+          appState.auth.user = {
+            id: directPage.id,
+            name: directPage.name,
+            picture: directPage.picture?.data?.url || null,
+          };
+          appState.auth.permissions = [];
+          appState.auth.pages = [directPage];
+          selectAuthorizedPage(directPage);
+          showAuthNotice(`已直接載入 Page Access Token：「${directPage.name}」(ID: ${directPage.id})。`, "ok");
+          appendLog(`已直接載入 Page Access Token：「${directPage.name}」(ID: ${directPage.id})`, "ok");
+          renderAuthState();
+          return;
+        }
+
+        const accResult = await fetchAuthorizedAccounts(cleanToken);
+        const pages = [...(accResult.pages || [])];
+        let usedDirectFallback = false;
+
+        const existingTargetIdx = pages.findIndex((p) => String(p.id) === DEFAULT_TARGET_PAGE_ID);
+        if (existingTargetIdx === -1 || !pages[existingTargetIdx]?.access_token) {
+          appendLog(
+            pages.length === 0
+              ? `/me/accounts 回傳空清單，自動改以粉專 ID (${DEFAULT_TARGET_PAGE_ID}) 直接取得 Page Access Token...`
+              : `/me/accounts 未包含目標粉專 ${DEFAULT_TARGET_PAGE_ID} 的 Token，嘗試直接查詢補載...`,
+            "info"
+          );
+          const directRes = await fetchDirectPageById(DEFAULT_TARGET_PAGE_ID, cleanToken);
+          if (directRes.page) {
+            if (existingTargetIdx >= 0) {
+              pages[existingTargetIdx] = { ...pages[existingTargetIdx], ...directRes.page };
+            } else {
+              pages.unshift(directRes.page);
+            }
+            usedDirectFallback = true;
+            appendLog(`已透過粉專 ID 直接載入「${directRes.page.name || DEFAULT_TARGET_PAGE_ID}」並取得 Page Access Token！`, "ok");
+          } else if (directRes.error) {
+            appendLog(`直接查詢粉專 ${DEFAULT_TARGET_PAGE_ID} 未取得 Token（${directRes.error.message}）`, "warn");
+          }
+        }
+
+        const usablePages = pages.filter((p) => p && p.id && p.access_token);
 
         appState.auth.isLoggedIn = true;
         appState.auth.user = {
@@ -1179,22 +1309,34 @@
           name: meRes.data?.name || "Facebook 使用者",
           picture: meRes.data?.picture?.data?.url || null,
         };
-        appState.auth.permissions = permRes.data?.data || [];
-        appState.auth.pages = pages;
+        appState.auth.permissions = permRes?.data?.data || [];
+        appState.auth.pages = usablePages;
 
-        if (pages.length > 0) {
-          const hopePage = pages.find((p) =>
-            `${p.name || ""} ${p.username || ""} ${p.link || ""}`.toLowerCase().includes("taiwanhope") ||
-            (p.name || "").includes("希望義工")
+        if (usablePages.length > 0) {
+          const hopePage =
+            usablePages.find((p) => String(p.id) === DEFAULT_TARGET_PAGE_ID) ||
+            usablePages.find((p) =>
+              `${p.name || ""} ${p.username || ""} ${p.link || ""}`.toLowerCase().includes("taiwanhope") ||
+              (p.name || "").includes("希望義工")
+            );
+          selectAuthorizedPage(hopePage || usablePages[0]);
+          showAuthNotice(
+            usedDirectFallback
+              ? `授權成功！已自動透過粉專 ID 備援載入「${(hopePage || usablePages[0]).name || DEFAULT_TARGET_PAGE_ID}」（共 ${usablePages.length} 個粉專）。`
+              : `授權成功！已自動載入 ${usablePages.length} 個具權限的粉絲專頁。`,
+            "ok"
           );
-          selectAuthorizedPage(hopePage || pages[0]);
-          showAuthNotice(`授權成功！已自動載入 ${pages.length} 個具權限的粉絲專頁。`, "ok");
         } else {
           appState.auth.selectedPage = null;
-          showAuthNotice("已登入成功，但目前未授權任何粉絲專頁。請點「變更粉專」並勾選要擷取的粉專。", "warn");
+          showAuthNotice(
+            accResult.error
+              ? `已登入成功，但讀取粉專失敗（${accResult.error.message}）。請點「變更粉專」重新授權。`
+              : "已登入成功，但目前未取得任何具權限的粉絲專頁。請點「變更粉專」並勾選要擷取的粉專。",
+            "warn"
+          );
         }
 
-        appendLog(`Facebook 授權完成：${appState.auth.user.name}（取得 ${pages.length} 個具權限粉專）`, "ok");
+        appendLog(`Facebook 授權完成：${appState.auth.user.name}（取得 ${usablePages.length} 個具權限粉專）`, "ok");
         renderAuthState();
       }
 
@@ -1227,7 +1369,7 @@
         }
 
         try {
-          await loadAuthorizedSession(accessToken, hashParams.get("expires_in"));
+          await loadAuthorizedSession(accessToken, hashParams.get("expires_in"), "oauth");
         } catch (err) {
           showAuthNotice(`讀取授權資訊失敗：${err.message}`, "err");
           appendLog(`讀取授權粉專失敗：${err.message}`, "err");
@@ -1415,7 +1557,7 @@
 
       function logoutAuth() {
         appState.auth = {
-          isLoggedIn: false, userToken: "", expiresAt: null,
+          isLoggedIn: false, userToken: "", expiresAt: null, source: null,
           user: null, permissions: [], pages: [], selectedPage: null,
         };
         $("inpDisplayPageToken").value = "";
@@ -1424,7 +1566,11 @@
         $("inpDisplayUserToken").value = "";
         $("inpDisplayUserToken").type = "password";
         $("btnToggleUserToken").textContent = "顯示";
+        $("inpManualUserToken").value = "";
+        $("inpManualUserToken").type = "password";
+        $("btnToggleManualToken").textContent = "顯示";
         $("tokenViewerDetails").open = false;
+        $("manualTokenDetails").open = false;
         hideAuthNotice();
         renderAuthState();
         renderCheckpoint();
@@ -1439,7 +1585,13 @@
         if (a.isLoggedIn && a.user) {
           $("authUserName").textContent = a.user.name || "已授權使用者";
           const minsLeft = a.expiresAt ? Math.max(1, Math.round((a.expiresAt - Date.now()) / 60000)) : null;
-          $("authSessionMeta").textContent = `已透過 Facebook OAuth 登入${minsLeft ? `・權杖約剩 ${minsLeft} 分鐘` : ""}`;
+          const sourceLabel =
+            a.source === "manual_page_token"
+              ? "已透過手動 Page Token 載入"
+              : a.source === "manual_token"
+                ? "已透過手動 User Token 載入"
+                : "已透過 Facebook OAuth 登入";
+          $("authSessionMeta").textContent = `${sourceLabel}${minsLeft ? `・權杖約剩 ${minsLeft} 分鐘` : ""}`;
 
           if (a.user.picture) {
             $("authUserAvatar").src = a.user.picture;
@@ -1454,12 +1606,19 @@
           const permMap = new Map((a.permissions || []).map((p) => [p.permission, p.status]));
           const badgesBox = $("permBadges");
           badgesBox.innerHTML = "";
-          for (const scope of OAUTH_SCOPES) {
-            const ok = permMap.get(scope) === "granted";
+          if (a.source === "manual_page_token") {
             const el = document.createElement("span");
-            el.className = `perm-badge ${ok ? "granted" : "declined"}`;
-            el.textContent = `${ok ? "✓" : "!"} ${scope}`;
+            el.className = "perm-badge granted";
+            el.textContent = "✓ Direct Page Access Token";
             badgesBox.appendChild(el);
+          } else {
+            for (const scope of OAUTH_SCOPES) {
+              const ok = permMap.get(scope) === "granted";
+              const el = document.createElement("span");
+              el.className = `perm-badge ${ok ? "granted" : "declined"}`;
+              el.textContent = `${ok ? "✓" : "!"} ${scope}`;
+              badgesBox.appendChild(el);
+            }
           }
 
           const list = $("authorizedPagesList");
@@ -1938,6 +2097,43 @@
         if (!appState.auth.userToken) return;
         try { await loadAuthorizedSession(appState.auth.userToken); }
         catch (err) { showAuthNotice(`重新整理粉專失敗：${err.message}`, "err"); }
+      });
+
+      $("btnToggleManualToken").addEventListener("click", () => {
+        const inp = $("inpManualUserToken");
+        const showing = inp.type === "text";
+        inp.type = showing ? "password" : "text";
+        $("btnToggleManualToken").textContent = showing ? "顯示" : "隱藏";
+      });
+
+      async function handleManualTokenLoad() {
+        const raw = $("inpManualUserToken").value.trim();
+        if (!raw) {
+          showAuthNotice("請先貼上有效的 User Access Token（或 Page Access Token）。", "warn");
+          return;
+        }
+        const btn = $("btnLoadManualToken");
+        btn.disabled = true;
+        try {
+          await loadAuthorizedSession(raw, null, "manual_token");
+          $("inpManualUserToken").value = "";
+          $("inpManualUserToken").type = "password";
+          $("btnToggleManualToken").textContent = "顯示";
+          $("manualTokenDetails").open = false;
+        } catch (err) {
+          showAuthNotice(`Token 驗證或讀取粉專失敗：${err.message}`, "err");
+          appendLog(`手動載入 Token 失敗：${err.message}`, "err");
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      $("btnLoadManualToken").addEventListener("click", handleManualTokenLoad);
+      $("inpManualUserToken").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleManualTokenLoad();
+        }
       });
 
       function bindTokenToggleAndCopy(inputId, toggleBtnId, copyBtnId, label) {
