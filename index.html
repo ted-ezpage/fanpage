@@ -567,6 +567,59 @@
       cursor: pointer;
     }
 
+    .comment-details {
+      margin-top: 8px;
+      border-top: 1px dashed var(--border);
+      padding-top: 8px;
+      font-size: 12.5px;
+    }
+    .comment-details summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 600;
+      user-select: none;
+    }
+    .comment-mini-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .comment-item {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+    .comment-item.is-reply {
+      margin-left: 18px;
+      border-left: 3px solid var(--accent);
+    }
+    .comment-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+    }
+    .comment-author { font-weight: 700; color: var(--ink); }
+    .comment-msg { margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+    .reply-badge {
+      display: inline-block;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 10.5px;
+      font-weight: 700;
+      margin-right: 4px;
+    }
+
     .mt-8 { margin-top: 8px; }
     .mt-12 { margin-top: 12px; }
   </style>
@@ -577,8 +630,8 @@
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">希</div>
         <div>
-          <h1>希望義工團 FB 粉專貼文與圖片擷取工具</h1>
-          <p class="brand-sub">Meta Graph API 標準授權・全量回溯續傳・自動去重與 JSON／CSV 匯出</p>
+          <h1>希望義工團 FB 粉專貼文與留言擷取工具</h1>
+          <p class="brand-sub">Meta Graph API 標準授權・全量貼文與留言回溯續傳・自動去重與 JSON／CSV 匯出</p>
         </div>
       </div>
       <div class="app-meta">
@@ -704,9 +757,20 @@
           </div>
         </div>
 
+        <div class="mt-8">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="chkIncludeComments" checked />
+            <span>擷取貼文時同步抓取每則貼文底下所有留言（含回覆）</span>
+          </label>
+        </div>
+
         <div class="btn-row mt-12">
           <button type="button" id="btnStartCrawl" class="btn btn-primary flex-1" disabled>▶ 開始／從續傳點繼續</button>
           <button type="button" id="btnPauseCrawl" class="btn btn-warm" disabled>⏸ 暫停</button>
+        </div>
+
+        <div class="btn-row mt-8">
+          <button type="button" id="btnBackfillComments" class="btn btn-outline btn-sm flex-1" disabled title="針對已收錄（或已匯入 CSV）的貼文補抓全部留言，可暫停續傳">💬 補抓已收錄貼文的全部留言</button>
         </div>
 
         <div class="btn-row mt-8">
@@ -714,11 +778,12 @@
           <button type="button" id="btnClearDb" class="btn btn-danger-soft btn-sm">清空全部資料</button>
         </div>
 
-        <div class="checkpoint-bar mt-12">
+        <div class="checkpoint-bar mt-12" style="flex-direction:column;align-items:flex-start;gap:4px;">
           <div>
             <span class="status-tag" id="cpStatusTag">待命</span>
             <span id="cpDetailText" style="margin-left:6px;color:var(--ink-secondary);">尚無續傳檢查點</span>
           </div>
+          <div id="commentCpDetailText" style="font-size:11.5px;color:var(--ink-muted);">留言同步進度：尚未收錄貼文</div>
         </div>
       </section>
 
@@ -729,8 +794,12 @@
         </div>
 
         <div class="btn-row">
-          <button type="button" id="btnExportJson" class="btn btn-dark flex-1">匯出 JSON</button>
-          <button type="button" id="btnExportCsv" class="btn btn-dark flex-1">匯出 CSV（Excel）</button>
+          <button type="button" id="btnExportJson" class="btn btn-dark flex-1">匯出 JSON（含留言）</button>
+          <button type="button" id="btnExportCsv" class="btn btn-dark flex-1">匯出貼文 CSV</button>
+        </div>
+
+        <div class="btn-row mt-8">
+          <button type="button" id="btnExportCommentsCsv" class="btn btn-primary flex-1">匯出留言 CSV（Excel）</button>
         </div>
 
         <div class="mt-8">
@@ -758,13 +827,13 @@
         <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
 
         <div class="btn-row">
-          <button type="button" id="btnImportJson" class="btn btn-outline btn-sm flex-1">匯入／合併既有 JSON（自動去重）</button>
-          <input type="file" id="fileImportJson" accept=".json,application/json" class="hidden" />
+          <button type="button" id="btnImportJson" class="btn btn-outline btn-sm flex-1">匯入既有貼文 CSV／JSON（可接著補抓留言）</button>
+          <input type="file" id="fileImportJson" accept=".json,.csv,application/json,text/csv" class="hidden" />
         </div>
       </section>
     </div>
 
-    <!-- Right Column: KPIs, Posts List, Console Logs -->
+    <!-- Right Column: KPIs, Posts List, Comments List, Console Logs -->
     <div class="stack">
       <section class="kpi-strip" aria-label="擷取統計摘要">
         <div class="kpi">
@@ -773,14 +842,14 @@
           <div class="kpi-sub" id="kpiPagesFetched">已擷取分頁：0 頁</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">圖片總數</div>
-          <div class="kpi-num" id="kpiTotalImages">0</div>
-          <div class="kpi-sub" id="kpiImagePosts">含圖貼文：0 篇</div>
+          <div class="kpi-label">已收錄留言（含回覆）</div>
+          <div class="kpi-num" id="kpiTotalComments">0</div>
+          <div class="kpi-sub" id="kpiCommentsSynced">已同步貼文：0 篇</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">影片網址數</div>
-          <div class="kpi-num" id="kpiTotalVideos">0</div>
-          <div class="kpi-sub">含影片與 Reel</div>
+          <div class="kpi-label">圖片／影片數</div>
+          <div class="kpi-num" id="kpiTotalImages">0</div>
+          <div class="kpi-sub" id="kpiImagePosts">含圖貼文：0 篇・影片 0 支</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">發布時間範圍</div>
@@ -792,6 +861,7 @@
       <section class="panel">
         <div class="tabs" role="tablist">
           <button class="tab-btn active" data-tab="posts" role="tab">貼文清單</button>
+          <button class="tab-btn" data-tab="comments" role="tab">留言清單</button>
           <button class="tab-btn" data-tab="logs" role="tab">API 執行日誌</button>
         </div>
 
@@ -801,6 +871,14 @@
             <input type="search" id="inpSearch" class="search-input" placeholder="搜尋貼文文字或貼文 ID..." />
           </div>
           <div id="postList" class="post-list"></div>
+        </div>
+
+        <div id="tab-comments" class="tab-pane hidden">
+          <div class="search-bar">
+            <span id="commentCountLabel" style="font-size:12.5px;color:var(--ink-muted);">共 0 則留言</span>
+            <input type="search" id="inpCommentSearch" class="search-input" placeholder="搜尋留言內容、留言者或貼文 ID..." />
+          </div>
+          <div id="commentList" class="post-list"></div>
         </div>
 
         <div id="tab-logs" class="tab-pane hidden">
@@ -859,6 +937,13 @@
         "attachments{media_type,type,title,description,url,unshimmed_url,target{id,url}," +
         "media{image{src,width,height},source}," +
         "subattachments.limit(100){media_type,type,url,target{id,url},media{image{src,width,height},source}}}";
+
+      const FIXED_COMMENT_LIMIT = 100;
+      const FULL_COMMENT_FIELDS =
+        "id,created_time,message,from{id,name},like_count,comment_count,parent{id},permalink_url," +
+        "attachment{type,media_type,url,media{image{src}}}";
+      const BASIC_COMMENT_FIELDS =
+        "id,created_time,message,like_count,comment_count,parent{id},permalink_url";
 
       const RETRYABLE_CODES = new Set([1, 2, 4, 17, 32, 341, 613]);
       const PERMISSION_CODES = new Set([10, 200]);
@@ -994,6 +1079,9 @@
           changed = true;
         }
 
+        const comments_synced = Boolean(existing.comments_synced || incoming.comments_synced);
+        if (comments_synced !== Boolean(existing.comments_synced)) changed = true;
+
         return {
           changed,
           merged: {
@@ -1006,21 +1094,23 @@
             likes_count,
             comments_count,
             shares_count,
+            comments_synced,
             updated_at: utcNowIso(),
           },
         };
       }
 
       /* =====================================================================
-       * IndexedDB Persistence
+       * IndexedDB Persistence (v2: posts + comments + checkpoints)
        * ===================================================================== */
       const DB_NAME = "taiwanhope_graph_web_db_v2";
+      const DB_VERSION = 2;
       let dbPromise = null;
 
       function openDb() {
         if (dbPromise) return dbPromise;
         dbPromise = new Promise((resolve, reject) => {
-          const req = indexedDB.open(DB_NAME, 1);
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
           req.onupgradeneeded = (ev) => {
             const db = ev.target.result;
             if (!db.objectStoreNames.contains("posts")) {
@@ -1030,6 +1120,10 @@
             }
             if (!db.objectStoreNames.contains("checkpoints")) {
               db.createObjectStore("checkpoints", { keyPath: "key" });
+            }
+            if (!db.objectStoreNames.contains("comments")) {
+              const c = db.createObjectStore("comments", { keyPath: "comment_id" });
+              c.createIndex("by_post_id", "post_id", { unique: false });
             }
           };
           req.onsuccess = () => resolve(req.result);
@@ -1044,6 +1138,10 @@
       async function dbGetAllPosts() {
         const db = await openDb();
         return idbReq(db.transaction("posts", "readonly").objectStore("posts").getAll());
+      }
+      async function dbGetAllComments() {
+        const db = await openDb();
+        return idbReq(db.transaction("comments", "readonly").objectStore("comments").getAll());
       }
       async function dbGetCheckpoint(key) {
         const db = await openDb();
@@ -1063,9 +1161,82 @@
       }
       async function dbClearAll() {
         const db = await openDb();
-        const tx = db.transaction(["posts", "checkpoints"], "readwrite");
+        const tx = db.transaction(["posts", "comments", "checkpoints"], "readwrite");
         tx.objectStore("posts").clear();
+        tx.objectStore("comments").clear();
         tx.objectStore("checkpoints").clear();
+        await idbTx(tx);
+      }
+
+      async function dbUpsertCommentsBatch(commentsList) {
+        if (!commentsList || commentsList.length === 0) return { inserted: 0, updated: 0, skipped: 0 };
+        const db = await openDb();
+        const tx = db.transaction("comments", "readwrite");
+        const store = tx.objectStore("comments");
+        let inserted = 0, updated = 0, skipped = 0;
+
+        for (const raw of commentsList) {
+          const rec = {
+            comment_id: String(raw.comment_id || raw.id || "").trim(),
+            post_id: String(raw.post_id || "").trim(),
+            parent_comment_id: raw.parent_comment_id ? String(raw.parent_comment_id).trim() : null,
+            author_id: String(raw.author_id || "").trim(),
+            author_name: String(raw.author_name || "").trim(),
+            created_at: normalizeTimestamp(raw.created_at || raw.created_time),
+            message: String(raw.message || "").trim(),
+            like_count: typeof raw.like_count === "number" ? raw.like_count : null,
+            reply_count: typeof raw.reply_count === "number" ? raw.reply_count : null,
+            permalink_url: canonicalizeFbUrl(raw.permalink_url || ""),
+            attachment_url: String(raw.attachment_url || "").trim(),
+            collected_at: raw.collected_at || utcNowIso(),
+          };
+          if (!rec.comment_id) continue;
+
+          const existing = await idbReq(store.get(rec.comment_id));
+          if (!existing) {
+            store.put(rec);
+            inserted++;
+          } else {
+            const pick = (a, b) => (b === null || b === undefined ? (a ?? null) : (a === null || a === undefined ? b : Math.max(a, b)));
+            const merged = {
+              ...existing,
+              post_id: existing.post_id || rec.post_id,
+              parent_comment_id: existing.parent_comment_id || rec.parent_comment_id,
+              author_id: existing.author_id || rec.author_id,
+              author_name: existing.author_name || rec.author_name,
+              created_at: existing.created_at || rec.created_at,
+              message: rec.message.length > (existing.message || "").length ? rec.message : (existing.message || ""),
+              like_count: pick(existing.like_count, rec.like_count),
+              reply_count: pick(existing.reply_count, rec.reply_count),
+              permalink_url: existing.permalink_url || rec.permalink_url,
+              attachment_url: existing.attachment_url || rec.attachment_url,
+            };
+            const changed = JSON.stringify(merged) !== JSON.stringify(existing);
+            if (changed) {
+              store.put(merged);
+              updated++;
+            } else {
+              skipped++;
+            }
+          }
+        }
+        await idbTx(tx);
+        return { inserted, updated, skipped };
+      }
+
+      async function dbMarkPostCommentsSynced(postId, synced = true, syncedCount = null) {
+        const db = await openDb();
+        const tx = db.transaction("posts", "readwrite");
+        const store = tx.objectStore("posts");
+        const existing = await idbReq(store.get(postId));
+        if (existing) {
+          existing.comments_synced = synced;
+          existing.comments_synced_at = synced ? utcNowIso() : null;
+          if (typeof syncedCount === "number" && (existing.comments_count === null || syncedCount > existing.comments_count)) {
+            existing.comments_count = syncedCount;
+          }
+          store.put(existing);
+        }
         await idbTx(tx);
       }
 
@@ -1081,6 +1252,7 @@
           likes_count: typeof rawPost.likes_count === "number" ? rawPost.likes_count : null,
           comments_count: typeof rawPost.comments_count === "number" ? rawPost.comments_count : null,
           shares_count: typeof rawPost.shares_count === "number" ? rawPost.shares_count : null,
+          comments_synced: Boolean(rawPost.comments_synced),
           collected_at: rawPost.collected_at || utcNowIso(),
         };
         rec.content_hash = rawPost.content_hash || computeContentHash(rec.text, rec.published_at, rec.image_urls, rec.video_urls);
@@ -1488,11 +1660,15 @@
         running: false,
         stopRequested: false,
         searchQuery: "",
+        commentSearchQuery: "",
         posts: [],
+        comments: [],
+        commentsByPostId: new Map(),
         auth: {
           isLoggedIn: false,
           userToken: "",
           expiresAt: null,
+          source: null,
           user: null,
           permissions: [],
           pages: [],
@@ -1518,7 +1694,7 @@
         div.className = `log-entry ${level}`;
         div.textContent = `[${new Date().toTimeString().slice(0, 8)}] ${msg}`;
         box.appendChild(div);
-        while (box.children.length > 250) box.removeChild(box.firstChild);
+        while (box.children.length > 350) box.removeChild(box.firstChild);
         box.scrollTop = box.scrollHeight;
       }
 
@@ -1547,6 +1723,26 @@
           const da = a.published_at || "", db = b.published_at || "";
           return db !== da ? db.localeCompare(da) : (b.collected_at || "").localeCompare(a.collected_at || "");
         });
+      }
+
+      function sortComments(comments) {
+        return [...comments].sort((a, b) => {
+          const da = a.created_at || "", db = b.created_at || "";
+          return db !== da ? db.localeCompare(da) : (a.comment_id || "").localeCompare(b.comment_id || "");
+        });
+      }
+
+      function rebuildCommentIndex() {
+        const map = new Map();
+        for (const c of appState.comments) {
+          if (!c.post_id) continue;
+          if (!map.has(c.post_id)) map.set(c.post_id, []);
+          map.get(c.post_id).push(c);
+        }
+        for (const arr of map.values()) {
+          arr.sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
+        }
+        appState.commentsByPostId = map;
       }
 
       function selectAuthorizedPage(page) {
@@ -1665,14 +1861,17 @@
 
         const sel = a.selectedPage;
         const summary = $("selectedPageSummary");
-        if (sel && sel.access_token) {
+        const hasAuth = Boolean(sel && sel.access_token);
+        if (hasAuth) {
           summary.className = "notice notice-ok";
           summary.innerHTML = `準備擷取粉專：<strong>${escapeHtml(sel.name || sel.id)}</strong>（ID: <code>${escapeHtml(sel.id)}</code>）`;
           $("btnStartCrawl").disabled = appState.running;
+          $("btnBackfillComments").disabled = appState.running || appState.posts.length === 0;
         } else {
           summary.className = "notice notice-info";
           summary.textContent = "尚未選取粉絲專頁 — 請先完成步驟 1 的 Facebook 授權登入。";
           $("btnStartCrawl").disabled = true;
+          $("btnBackfillComments").disabled = true;
         }
       }
 
@@ -1684,26 +1883,91 @@
           tag.textContent = "待命";
           detail.textContent = "尚無續傳檢查點（將從最新貼文開始全量回溯）";
           $("kpiPagesFetched").textContent = "已擷取分頁：0 頁";
+        } else {
+          const labels = { in_progress: "擷取中", paused: "已暫停可續傳", completed: "已完成", error: "已暫停（錯誤）" };
+          tag.classList.add(cp.status === "in_progress" ? "running" : (cp.status || ""));
+          tag.textContent = labels[cp.status] || cp.status;
+          detail.textContent =
+            `已抓 ${cp.pages_fetched || 0} 頁` +
+            (cp.cursor ? `｜Cursor: ${String(cp.cursor).slice(0, 18)}…` : "") +
+            (cp.oldest_published_at ? `｜最早：${cp.oldest_published_at.slice(0, 10)}` : "");
+          $("kpiPagesFetched").textContent = `已擷取分頁：${cp.pages_fetched || 0} 頁`;
+        }
+
+        const totalPosts = appState.posts.length;
+        const syncedPosts = appState.posts.filter((p) => p.comments_synced || p.comments_count === 0).length;
+        const pendingPosts = totalPosts - syncedPosts;
+        $("commentCpDetailText").textContent = totalPosts === 0
+          ? "留言同步進度：尚未收錄貼文"
+          : `留言同步進度：已完成 ${syncedPosts} / ${totalPosts} 篇（待補抓 ${pendingPosts} 篇，已收錄 ${appState.comments.length} 則留言）`;
+      }
+
+      function renderCommentsList() {
+        const comments = sortComments(appState.comments);
+        const q = appState.commentSearchQuery.trim().toLowerCase();
+        const filtered = comments.filter((c) => {
+          if (!q) return true;
+          return `${c.post_id} ${c.comment_id} ${c.author_name || ""} ${c.message || ""} ${c.created_at || ""}`.toLowerCase().includes(q);
+        });
+
+        $("commentCountLabel").textContent = q
+          ? `符合 ${filtered.length} / 共 ${comments.length} 則留言`
+          : `共 ${comments.length} 則留言`;
+
+        const box = $("commentList");
+        box.innerHTML = "";
+        if (filtered.length === 0) {
+          box.innerHTML = `<div class="empty-state">${
+            comments.length === 0
+              ? "目前尚無已收錄留言。<br/>勾選「擷取貼文時同步抓取留言」開始擷取，或按左側「補抓已收錄貼文的全部留言」。"
+              : "沒有符合搜尋關鍵字的留言。"
+          }</div>`;
           return;
         }
-        const labels = { in_progress: "擷取中", paused: "已暫停可續傳", completed: "已完成", error: "已暫停（錯誤）" };
-        tag.classList.add(cp.status === "in_progress" ? "running" : (cp.status || ""));
-        tag.textContent = labels[cp.status] || cp.status;
-        detail.textContent =
-          `已抓 ${cp.pages_fetched || 0} 頁` +
-          (cp.cursor ? `｜Cursor: ${String(cp.cursor).slice(0, 18)}…` : "") +
-          (cp.oldest_published_at ? `｜最早：${cp.oldest_published_at.slice(0, 10)}` : "");
-        $("kpiPagesFetched").textContent = `已擷取分頁：${cp.pages_fetched || 0} 頁`;
+
+        for (const c of filtered.slice(0, 200)) {
+          const item = document.createElement("div");
+          item.className = `comment-item ${c.parent_comment_id ? "is-reply" : ""}`;
+          const replyBadge = c.parent_comment_id ? '<span class="reply-badge">回覆</span>' : "";
+          const attLink = c.attachment_url
+            ? `<div style="margin-top:4px;font-size:11.5px;"><a href="${escapeHtml(c.attachment_url)}" target="_blank" rel="noopener">查看留言附圖／附件 ↗</a></div>`
+            : "";
+          item.innerHTML = `
+            <div class="comment-meta">
+              <span>${replyBadge}<span class="comment-author">${escapeHtml(c.author_name || "（未公開留言者）")}</span> · 貼文 <code>${escapeHtml(c.post_id)}</code></span>
+              <span>${escapeHtml((c.created_at || "未知時間").replace("T", " ").slice(0, 19))}</span>
+            </div>
+            <p class="comment-msg">${escapeHtml(c.message || "（無文字內容，可能為貼圖或附圖）")}</p>
+            ${attLink}
+            <div class="comment-meta" style="margin-top:6px;margin-bottom:0;">
+              <span>讚：<strong>${c.like_count ?? "—"}</strong>${c.parent_comment_id ? ` · 回覆父留言 <code>${escapeHtml(c.parent_comment_id)}</code>` : ""}</span>
+              ${c.permalink_url ? `<a href="${escapeHtml(c.permalink_url)}" target="_blank" rel="noopener">原留言 ↗</a>` : ""}
+            </div>
+          `;
+          box.appendChild(item);
+        }
+
+        if (filtered.length > 200) {
+          const more = document.createElement("div");
+          more.className = "empty-state";
+          more.style.padding = "12px";
+          more.textContent = `畫面僅預覽最新 200 則留言（共 ${filtered.length} 則），匯出留言 CSV／JSON 將包含全部資料。`;
+          box.appendChild(more);
+        }
       }
 
       function renderPostsAndKpis() {
         const posts = sortPosts(appState.posts);
+        rebuildCommentIndex();
+
         let totalImgs = 0, imgPosts = 0, totalVids = 0, oldest = null, newest = null;
+        let syncedCount = 0;
         for (const p of posts) {
           const ic = (p.image_urls || []).length;
           totalImgs += ic;
           if (ic > 0) imgPosts += 1;
           totalVids += (p.video_urls || []).length;
+          if (p.comments_synced || p.comments_count === 0) syncedCount += 1;
           if (p.published_at) {
             if (!oldest || p.published_at < oldest) oldest = p.published_at;
             if (!newest || p.published_at > newest) newest = p.published_at;
@@ -1711,9 +1975,10 @@
         }
 
         $("kpiTotalPosts").textContent = String(posts.length);
+        $("kpiTotalComments").textContent = String(appState.comments.length);
+        $("kpiCommentsSynced").textContent = `已同步貼文：${syncedCount} / ${posts.length} 篇`;
         $("kpiTotalImages").textContent = String(totalImgs);
-        $("kpiImagePosts").textContent = `含圖貼文：${imgPosts} 篇`;
-        $("kpiTotalVideos").textContent = String(totalVids);
+        $("kpiImagePosts").textContent = `含圖貼文：${imgPosts} 篇・影片 ${totalVids} 支`;
         $("kpiDateRange").textContent = oldest && newest ? `${oldest.slice(0, 10)} ~ ${newest.slice(0, 10)}` : "—";
 
         const q = appState.searchQuery.trim().toLowerCase();
@@ -1733,56 +1998,212 @@
               ? "目前尚無已收錄貼文。<br/>請於左側點 <strong>「使用 Facebook 帳號授權登入」</strong>，選取粉專後按下「開始擷取」。"
               : "沒有符合搜尋關鍵字的貼文。"
           }</div>`;
-          return;
-        }
+        } else {
+          for (const p of filtered.slice(0, 120)) {
+            const card = document.createElement("article");
+            card.className = "post-card";
+            const thumbsHtml = (p.image_urls || []).slice(0, 8)
+              .map((src, idx) => `<img class="thumb" src="${escapeHtml(src)}" alt="貼文附圖 ${idx + 1}" loading="lazy" referrerpolicy="no-referrer" data-full="${escapeHtml(src)}" data-title="${escapeHtml(p.post_id)} (${idx + 1}/${p.image_urls.length})" />`)
+              .join("");
+            const extraImgs = (p.image_urls || []).length > 8
+              ? `<span style="align-self:center;font-size:12px;color:var(--ink-muted);">+${p.image_urls.length - 8} 張</span>`
+              : "";
+            const videoLinks = (p.video_urls || []).length > 0
+              ? `<div style="margin-bottom:8px;font-size:12px;">影片網址：${p.video_urls.map((v, i) => `<a href="${escapeHtml(v)}" target="_blank" rel="noopener">影片 ${i + 1} ↗</a>`).join(" ｜ ")}</div>`
+              : "";
 
-        for (const p of filtered.slice(0, 120)) {
-          const card = document.createElement("article");
-          card.className = "post-card";
-          const thumbsHtml = (p.image_urls || []).slice(0, 8)
-            .map((src, idx) => `<img class="thumb" src="${escapeHtml(src)}" alt="貼文附圖 ${idx + 1}" loading="lazy" referrerpolicy="no-referrer" data-full="${escapeHtml(src)}" data-title="${escapeHtml(p.post_id)} (${idx + 1}/${p.image_urls.length})" />`)
-            .join("");
-          const extraImgs = (p.image_urls || []).length > 8
-            ? `<span style="align-self:center;font-size:12px;color:var(--ink-muted);">+${p.image_urls.length - 8} 張</span>`
-            : "";
-          const videoLinks = (p.video_urls || []).length > 0
-            ? `<div style="margin-bottom:8px;font-size:12px;">影片網址：${p.video_urls.map((v, i) => `<a href="${escapeHtml(v)}" target="_blank" rel="noopener">影片 ${i + 1} ↗</a>`).join(" ｜ ")}</div>`
-            : "";
+            const postComments = appState.commentsByPostId.get(p.post_id) || [];
+            const commentsPreviewHtml = postComments.length > 0
+              ? `<details class="comment-details">
+                  <summary>查看已擷取留言（${postComments.length} 則）</summary>
+                  <div class="comment-mini-list">
+                    ${postComments.slice(0, 30).map((c) => `
+                      <div class="comment-item ${c.parent_comment_id ? "is-reply" : ""}">
+                        <div class="comment-meta">
+                          <span>${c.parent_comment_id ? '<span class="reply-badge">回覆</span>' : ""}<span class="comment-author">${escapeHtml(c.author_name || "（未公開）")}</span></span>
+                          <span>${escapeHtml((c.created_at || "").replace("T", " ").slice(0, 16))} · 讚 ${c.like_count ?? 0}</span>
+                        </div>
+                        <p class="comment-msg">${escapeHtml(c.message || "（無文字）")}</p>
+                      </div>
+                    `).join("")}
+                    ${postComments.length > 30 ? `<div style="font-size:11.5px;color:var(--ink-muted);text-align:center;">尚有 ${postComments.length - 30} 則留言，請於「留言清單」或匯出 CSV 檢視完整內容。</div>` : ""}
+                  </div>
+                </details>`
+              : "";
 
-          card.innerHTML = `
-            <div class="post-head">
-              <span>貼文 ID: <code>${escapeHtml(p.post_id)}</code></span>
-              <span>${escapeHtml((p.published_at || p.published_at_raw || "未知時間").replace("T", " ").slice(0, 19))}</span>
-            </div>
-            <p class="post-body">${escapeHtml(p.text || "（無文字內容）")}</p>
-            ${thumbsHtml ? `<div class="thumb-row">${thumbsHtml}${extraImgs}</div>` : ""}
-            ${videoLinks}
-            <div class="post-foot">
-              <div class="metrics">
-                <span>讚：<strong>${p.likes_count ?? "—"}</strong></span>
-                <span>留言：<strong>${p.comments_count ?? "—"}</strong></span>
-                <span>分享：<strong>${p.shares_count ?? "—"}</strong></span>
-                <span>圖：<strong>${(p.image_urls || []).length}</strong></span>
+            card.innerHTML = `
+              <div class="post-head">
+                <span>貼文 ID: <code>${escapeHtml(p.post_id)}</code></span>
+                <span>${escapeHtml((p.published_at || p.published_at_raw || "未知時間").replace("T", " ").slice(0, 19))}</span>
               </div>
-              ${p.permalink_url ? `<a href="${escapeHtml(p.permalink_url)}" target="_blank" rel="noopener">查看原始貼文 ↗</a>` : ""}
-            </div>
-          `;
-          listBox.appendChild(card);
+              <p class="post-body">${escapeHtml(p.text || "（無文字內容）")}</p>
+              ${thumbsHtml ? `<div class="thumb-row">${thumbsHtml}${extraImgs}</div>` : ""}
+              ${videoLinks}
+              <div class="post-foot">
+                <div class="metrics">
+                  <span>讚：<strong>${p.likes_count ?? "—"}</strong></span>
+                  <span>留言：<strong>${p.comments_count ?? "—"}</strong>${postComments.length > 0 ? `（已抓 ${postComments.length}）` : ""}</span>
+                  <span>分享：<strong>${p.shares_count ?? "—"}</strong></span>
+                  <span>圖：<strong>${(p.image_urls || []).length}</strong></span>
+                </div>
+                ${p.permalink_url ? `<a href="${escapeHtml(p.permalink_url)}" target="_blank" rel="noopener">查看原始貼文 ↗</a>` : ""}
+              </div>
+              ${commentsPreviewHtml}
+            `;
+            listBox.appendChild(card);
+          }
+
+          if (filtered.length > 120) {
+            const more = document.createElement("div");
+            more.className = "empty-state";
+            more.style.padding = "12px";
+            more.textContent = `畫面僅預覽最新 120 篇（共 ${filtered.length} 篇），匯出 JSON／CSV 將包含全部資料。`;
+            listBox.appendChild(more);
+          }
         }
 
-        if (filtered.length > 120) {
-          const more = document.createElement("div");
-          more.className = "empty-state";
-          more.style.padding = "12px";
-          more.textContent = `畫面僅預覽最新 120 篇（共 ${filtered.length} 篇），匯出 JSON／CSV 將包含全部資料。`;
-          listBox.appendChild(more);
-        }
+        renderCommentsList();
+        renderAuthState();
       }
 
       async function reloadFromDb() {
-        appState.posts = await dbGetAllPosts();
+        const [posts, comments] = await Promise.all([dbGetAllPosts(), dbGetAllComments()]);
+        appState.posts = posts;
+        appState.comments = comments;
         renderPostsAndKpis();
         await renderCheckpoint();
+      }
+
+      /* =====================================================================
+       * Comment Collector (/{post_id}/comments?filter=stream, full pagination + resume)
+       * ===================================================================== */
+      function rawCommentToRecord(postId, raw) {
+        return {
+          comment_id: String(raw.id || "").trim(),
+          post_id: postId,
+          parent_comment_id: raw.parent?.id ? String(raw.parent.id).trim() : null,
+          author_id: raw.from?.id ? String(raw.from.id).trim() : "",
+          author_name: raw.from?.name ? String(raw.from.name).trim() : "",
+          created_at: raw.created_time || null,
+          message: String(raw.message || "").trim(),
+          like_count: typeof raw.like_count === "number" ? raw.like_count : null,
+          reply_count: typeof raw.comment_count === "number" ? raw.comment_count : null,
+          permalink_url: raw.permalink_url || "",
+          attachment_url: raw.attachment?.media?.image?.src || raw.attachment?.url || "",
+          collected_at: utcNowIso(),
+        };
+      }
+
+      async function fetchAllCommentsForPost(post, token) {
+        if (!post || !post.post_id || post.post_id.startsWith("synthetic_")) {
+          return { inserted: 0, updated: 0, skipped: 0, totalSeen: 0, paused: false, usage: 0 };
+        }
+        if (post.comments_count === 0) {
+          if (!post.comments_synced) await dbMarkPostCommentsSynced(post.post_id, true, 0);
+          return { inserted: 0, updated: 0, skipped: 0, totalSeen: 0, paused: false, usage: 0 };
+        }
+
+        const cpKey = `comments:${post.post_id}`;
+        const savedCp = await dbGetCheckpoint(cpKey);
+        let fields = savedCp?.use_basic_fields ? BASIC_COMMENT_FIELDS : FULL_COMMENT_FIELDS;
+
+        const buildInitialCommentUrl = (f) => {
+          const qs = new URLSearchParams({
+            fields: f,
+            filter: "stream",
+            order: "chronological",
+            limit: String(FIXED_COMMENT_LIMIT),
+            access_token: token,
+          });
+          return `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(post.post_id)}/comments?${qs.toString()}`;
+        };
+
+        let nextUrl = savedCp?.next_url ? ensureTokenInUrl(savedCp.next_url, token) : buildInitialCommentUrl(fields);
+        let totalIns = 0, totalUpd = 0, totalSkp = 0, totalSeen = savedCp?.fetched_count || 0;
+        let lastUsage = 0;
+
+        while (nextUrl) {
+          if (appState.stopRequested) {
+            await dbSaveCheckpoint({
+              key: cpKey,
+              next_url: stripTokenFromUrl(nextUrl),
+              fetched_count: totalSeen,
+              use_basic_fields: fields === BASIC_COMMENT_FIELDS,
+              status: "paused",
+            });
+            return { inserted: totalIns, updated: totalUpd, skipped: totalSkp, totalSeen, paused: true, usage: lastUsage };
+          }
+
+          let respObj;
+          let retryCount = 0;
+          while (true) {
+            try {
+              respObj = await fetchGraphJson(nextUrl);
+              break;
+            } catch (err) {
+              if (
+                err instanceof GraphApiError &&
+                (PERMISSION_CODES.has(err.code) || err.code === 100) &&
+                fields !== BASIC_COMMENT_FIELDS
+              ) {
+                appendLog(`貼文 ${post.post_id} 留言欄位受限（${err.message}），自動降級為基本留言欄位重試。`, "warn");
+                fields = BASIC_COMMENT_FIELDS;
+                nextUrl = buildInitialCommentUrl(fields);
+                continue;
+              }
+              if (err instanceof GraphApiError && AUTH_CODES.has(err.code)) {
+                await dbSaveCheckpoint({
+                  key: cpKey,
+                  next_url: stripTokenFromUrl(nextUrl),
+                  fetched_count: totalSeen,
+                  use_basic_fields: fields === BASIC_COMMENT_FIELDS,
+                  status: "error",
+                });
+                throw err;
+              }
+              if (err instanceof GraphApiError && RETRYABLE_CODES.has(err.code) && retryCount < 4) {
+                retryCount += 1;
+                const waitSec = Math.min(2 ** retryCount * 2, 30);
+                appendLog(`讀取留言遇暫時限流，${waitSec} 秒後重試 (${retryCount}/4)...`, "warn");
+                await sleep(waitSec * 1000);
+                continue;
+              }
+              throw err;
+            }
+          }
+
+          lastUsage = respObj.usage || 0;
+          const payload = respObj.data || {};
+          const items = payload.data || [];
+          const upcomingUrl = payload.paging?.next || null;
+
+          if (items.length > 0) {
+            const batch = items.map((item) => rawCommentToRecord(post.post_id, item));
+            const r = await dbUpsertCommentsBatch(batch);
+            totalIns += r.inserted;
+            totalUpd += r.updated;
+            totalSkp += r.skipped;
+            totalSeen += items.length;
+          }
+
+          if (!upcomingUrl || items.length === 0) {
+            nextUrl = null;
+          } else {
+            await dbSaveCheckpoint({
+              key: cpKey,
+              next_url: stripTokenFromUrl(upcomingUrl),
+              fetched_count: totalSeen,
+              use_basic_fields: fields === BASIC_COMMENT_FIELDS,
+              status: "in_progress",
+            });
+            await sleep(lastUsage >= 75 ? 10000 : 180);
+            nextUrl = ensureTokenInUrl(upcomingUrl, token);
+          }
+        }
+
+        await dbDeleteCheckpoint(cpKey);
+        await dbMarkPostCommentsSynced(post.post_id, true, totalSeen);
+        return { inserted: totalIns, updated: totalUpd, skipped: totalSkp, totalSeen, paused: false, usage: lastUsage };
       }
 
       /* =====================================================================
@@ -1800,10 +2221,12 @@
         const token = sel.access_token;
         const since = $("inpSince").value.trim();
         const until = $("inpUntil").value.trim();
+        const includeComments = $("chkIncludeComments").checked;
 
         appState.running = true;
         appState.stopRequested = false;
         $("btnStartCrawl").disabled = true;
+        $("btnBackfillComments").disabled = true;
         $("btnPauseCrawl").disabled = false;
 
         const targetKey = getTargetKey();
@@ -1833,10 +2256,10 @@
         let nextUrl;
         if (cp.next_url && ["paused", "in_progress", "error"].includes(cp.status)) {
           nextUrl = ensureTokenInUrl(cp.next_url, token);
-          appendLog(`從續傳點接續「${sel.name}」：已抓 ${cp.pages_fetched} 頁`, "ok");
+          appendLog(`從續傳點接續「${sel.name}」：已抓 ${cp.pages_fetched} 頁${includeComments ? "（同步抓取留言）" : ""}`, "ok");
         } else {
           nextUrl = buildInitialUrl(fields);
-          appendLog(`開始全量回溯粉專「${sel.name}」(${pageId}/posts${since || until ? `，區間 ${since || "不限"} ~ ${until || "不限"}` : ""})`, "info");
+          appendLog(`開始全量回溯粉專「${sel.name}」(${pageId}/posts${since || until ? `，區間 ${since || "不限"} ~ ${until || "不限"}` : ""}${includeComments ? "，同步抓取留言" : ""})`, "info");
         }
 
         cp.status = "in_progress";
@@ -1885,7 +2308,7 @@
             const afterCursor = paging.cursors?.after || null;
             const upcomingUrl = paging.next || null;
 
-            let pageInserted = 0, pageUpdated = 0, pageSkipped = 0, interruptedMidPage = false;
+            let pageInserted = 0, pageUpdated = 0, pageSkipped = 0, pageCommentsAdded = 0, interruptedMidPage = false;
             const subFetcher = async (subUrl) => (await fetchGraphJson(ensureTokenInUrl(subUrl, token))).data || {};
 
             for (const rawItem of items) {
@@ -1899,6 +2322,21 @@
                 if (!cp.oldest_published_at || res.post.published_at < cp.oldest_published_at) cp.oldest_published_at = res.post.published_at;
                 if (!cp.newest_published_at || res.post.published_at > cp.newest_published_at) cp.newest_published_at = res.post.published_at;
               }
+
+              if (includeComments) {
+                try {
+                  const cRes = await fetchAllCommentsForPost(res.post, token);
+                  pageCommentsAdded += cRes.inserted + cRes.updated;
+                  if (cRes.paused) {
+                    interruptedMidPage = true;
+                    stoppedReason = "paused_by_user";
+                    break;
+                  }
+                } catch (cErr) {
+                  if (cErr instanceof GraphApiError && AUTH_CODES.has(cErr.code)) throw cErr;
+                  appendLog(`貼文 ${res.post.post_id} 留言抓取失敗已略過（${cErr.message}）`, "warn");
+                }
+              }
             }
 
             cp.pages_fetched = (cp.pages_fetched || 0) + 1;
@@ -1908,10 +2346,13 @@
             }
             await dbSaveCheckpoint(cp);
 
-            appendLog(`第 ${cp.pages_fetched} 頁完成：新增 ${pageInserted}｜合併 ${pageUpdated}｜去重略過 ${pageSkipped}｜配額 ${respObj.usage || 0}%`, pageInserted > 0 ? "ok" : "info");
-            appState.posts = await dbGetAllPosts();
-            renderPostsAndKpis();
-            await renderCheckpoint();
+            appendLog(
+              `第 ${cp.pages_fetched} 頁完成：新增 ${pageInserted}｜合併 ${pageUpdated}｜去重略過 ${pageSkipped}` +
+              (includeComments ? `｜留言寫入 ${pageCommentsAdded} 則` : "") +
+              `｜配額 ${respObj.usage || 0}%`,
+              pageInserted > 0 || pageCommentsAdded > 0 ? "ok" : "info"
+            );
+            await reloadFromDb();
 
             if (interruptedMidPage || !upcomingUrl || items.length === 0) {
               if (!upcomingUrl || items.length === 0) stoppedReason = "completed";
@@ -1936,23 +2377,174 @@
           appState.running = false;
           appState.stopRequested = false;
           $("btnPauseCrawl").disabled = true;
-          renderAuthState();
-          await renderCheckpoint();
+          await reloadFromDb();
+        }
+      }
+
+      async function runCommentsBackfill() {
+        if (appState.running) return;
+        const sel = appState.auth.selectedPage;
+        if (!sel || !sel.access_token) {
+          alert("請先完成步驟 1 的 Facebook 授權（或手動輸入 Token）並選取粉絲專頁。");
+          return;
+        }
+
+        const allPosts = sortPosts(await dbGetAllPosts());
+        if (allPosts.length === 0) {
+          alert("目前尚無已收錄貼文。請先擷取貼文，或在步驟 3 匯入既有的貼文 CSV／JSON 檔。");
+          return;
+        }
+
+        const pendingPosts = allPosts.filter((p) => !p.comments_synced && p.comments_count !== 0 && !String(p.post_id).startsWith("synthetic_"));
+        if (pendingPosts.length === 0) {
+          const rerun = confirm("所有已收錄貼文均已標記完成留言同步。要全部重新檢查一次最新留言嗎？");
+          if (!rerun) return;
+          for (const p of allPosts) {
+            if (p.comments_count !== 0) await dbMarkPostCommentsSynced(p.post_id, false);
+          }
+        }
+
+        const queue = sortPosts(await dbGetAllPosts()).filter((p) => !p.comments_synced && p.comments_count !== 0 && !String(p.post_id).startsWith("synthetic_"));
+        if (queue.length === 0) {
+          appendLog("所有貼文均無待補抓留言。", "info");
+          await reloadFromDb();
+          return;
+        }
+
+        const token = sel.access_token;
+        appState.running = true;
+        appState.stopRequested = false;
+        $("btnStartCrawl").disabled = true;
+        $("btnBackfillComments").disabled = true;
+        $("btnPauseCrawl").disabled = false;
+
+        appendLog(`開始補抓 ${queue.length} 篇貼文的全部留言（含回覆，可隨時暫停續傳）...`, "info");
+        let processed = 0, totalAdded = 0, failedPosts = 0;
+
+        try {
+          for (let i = 0; i < queue.length; i++) {
+            if (appState.stopRequested) {
+              appendLog(`留言補抓已暫停（已完成 ${processed} / ${queue.length} 篇，新增／更新 ${totalAdded} 則留言）。下次再按即可續傳。`, "warn");
+              break;
+            }
+            const post = queue[i];
+            try {
+              const r = await fetchAllCommentsForPost(post, token);
+              totalAdded += r.inserted + r.updated;
+              if (r.paused) {
+                appendLog(`貼文 ${post.post_id} 留言抓取中暫停，已保存單篇續傳游標。`, "warn");
+                break;
+              }
+              processed++;
+              if (r.totalSeen > 0 || processed % 10 === 0 || processed === queue.length) {
+                appendLog(`[${processed}/${queue.length}] 貼文 ${post.post_id}：取得 ${r.totalSeen} 則留言（新增 ${r.inserted}｜更新 ${r.updated}）`, r.inserted > 0 ? "ok" : "info");
+              }
+              if (processed % 5 === 0 || r.inserted > 0 || processed === queue.length) {
+                await reloadFromDb();
+              }
+              await sleep(r.usage >= 75 ? 10000 : 180);
+            } catch (err) {
+              if (err instanceof GraphApiError && AUTH_CODES.has(err.code)) {
+                appendLog(`授權權杖已過期（code=${err.code}），已保存目前進度，請重新授權後再繼續補抓留言。`, "err");
+                throw err;
+              }
+              failedPosts++;
+              appendLog(`[${i + 1}/${queue.length}] 貼文 ${post.post_id} 留言讀取失敗（${err.message}），先略過繼續下一篇。`, "warn");
+            }
+          }
+
+          if (!appState.stopRequested) {
+            appendLog(`全部留言補抓完成！共處理 ${processed} 篇貼文、寫入 ${totalAdded} 則留言${failedPosts ? `（${failedPosts} 篇無法讀取已略過）` : ""}。`, "ok");
+          }
+        } catch (err) {
+          appendLog(`留言補抓中斷：${err.message}`, "err");
+        } finally {
+          appState.running = false;
+          appState.stopRequested = false;
+          $("btnPauseCrawl").disabled = true;
+          await reloadFromDb();
         }
       }
 
       /* =====================================================================
        * Exports & Image Downloads
        * ===================================================================== */
-      function buildJsonString(posts) {
-        const sorted = sortPosts(posts);
+      function buildJsonString(posts, comments = []) {
+        const sortedPosts = sortPosts(posts);
+        const byPost = new Map();
+        for (const c of comments) {
+          if (!byPost.has(c.post_id)) byPost.set(c.post_id, []);
+          byPost.get(c.post_id).push(c);
+        }
+        for (const list of byPost.values()) {
+          list.sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
+        }
         return JSON.stringify({
           meta: {
             exported_at: utcNowIso(),
-            total_posts: sorted.length,
+            total_posts: sortedPosts.length,
+            total_comments: comments.length,
           },
-          posts: sorted.map(({ updated_at, ...rest }) => rest),
+          posts: sortedPosts.map(({ updated_at, ...rest }) => ({
+            ...rest,
+            comments: byPost.get(rest.post_id) || [],
+          })),
         }, null, 2);
+      }
+
+      function buildCommentsCsvString(comments, posts, chineseHeaders) {
+        const postMap = new Map(posts.map((p) => [p.post_id, p]));
+        const sorted = [...comments].sort((a, b) => {
+          const pa = postMap.get(a.post_id)?.published_at || "";
+          const pb = postMap.get(b.post_id)?.published_at || "";
+          if (pb !== pa) return pb.localeCompare(pa);
+          if (a.post_id !== b.post_id) return a.post_id.localeCompare(b.post_id);
+          return (a.created_at || "").localeCompare(b.created_at || "");
+        });
+
+        const fields = chineseHeaders
+          ? [
+              ["post_id", "貼文ID"], ["post_published_at", "貼文發布時間"], ["post_permalink_url", "貼文原始網址"],
+              ["comment_id", "留言ID"], ["parent_comment_id", "父留言ID"], ["comment_type", "留言類型"],
+              ["created_at", "留言時間"], ["author_id", "留言者ID"], ["author_name", "留言者名稱"],
+              ["message", "留言內容"], ["like_count", "留言按讚數"], ["reply_count", "回覆數"],
+              ["attachment_url", "留言附圖網址"], ["permalink_url", "留言原始網址"], ["collected_at", "擷取時間"]
+            ]
+          : [
+              ["post_id", "post_id"], ["post_published_at", "post_published_at"], ["post_permalink_url", "post_permalink_url"],
+              ["comment_id", "comment_id"], ["parent_comment_id", "parent_comment_id"], ["comment_type", "comment_type"],
+              ["created_at", "created_at"], ["author_id", "author_id"], ["author_name", "author_name"],
+              ["message", "message"], ["like_count", "like_count"], ["reply_count", "reply_count"],
+              ["attachment_url", "attachment_url"], ["permalink_url", "permalink_url"], ["collected_at", "collected_at"]
+            ];
+
+        const esc = (v) => {
+          const s = v === null || v === undefined ? "" : String(v);
+          return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const rows = [fields.map(([, label]) => esc(label)).join(",")];
+        for (const c of sorted) {
+          const parentPost = postMap.get(c.post_id);
+          const flat = {
+            post_id: c.post_id || "",
+            post_published_at: parentPost?.published_at || "",
+            post_permalink_url: parentPost?.permalink_url || "",
+            comment_id: c.comment_id || "",
+            parent_comment_id: c.parent_comment_id || "",
+            comment_type: c.parent_comment_id ? (chineseHeaders ? "回覆" : "reply") : (chineseHeaders ? "主留言" : "comment"),
+            created_at: c.created_at || "",
+            author_id: c.author_id || "",
+            author_name: c.author_name || "",
+            message: c.message || "",
+            like_count: c.like_count ?? "",
+            reply_count: c.reply_count ?? "",
+            attachment_url: c.attachment_url || "",
+            permalink_url: c.permalink_url || "",
+            collected_at: c.collected_at || "",
+          };
+          rows.push(fields.map(([k]) => esc(flat[k])).join(","));
+        }
+        return "\uFEFF" + rows.join("\r\n") + "\r\n";
       }
 
       function buildCsvString(posts, chineseHeaders) {
@@ -2164,9 +2756,10 @@
       bindTokenToggleAndCopy("inpDisplayUserToken", "btnToggleUserToken", "btnCopyUserToken", "User Access Token");
 
       $("btnStartCrawl").addEventListener("click", runCrawl);
+      $("btnBackfillComments").addEventListener("click", runCommentsBackfill);
       $("btnPauseCrawl").addEventListener("click", () => {
         appState.stopRequested = true;
-        appendLog("已收到暫停請求，目前貼文寫入後將保存續傳點...", "warn");
+        appendLog("已收到暫停請求，目前寫入完成後將保存續傳點...", "warn");
       });
       $("btnResetCheckpoint").addEventListener("click", async () => {
         await dbDeleteCheckpoint(getTargetKey());
@@ -2174,10 +2767,10 @@
         appendLog("已重置目前查詢區間的續傳檢查點。", "info");
       });
       $("btnClearDb").addEventListener("click", async () => {
-        if (!confirm("確定要清空所有已收錄貼文與續傳紀錄嗎？")) return;
+        if (!confirm("確定要清空所有已收錄貼文、留言與續傳紀錄嗎？")) return;
         await dbClearAll();
         await reloadFromDb();
-        appendLog("已清空本機資料庫。", "warn");
+        appendLog("已清空本機資料庫（含貼文與留言）。", "warn");
       });
 
       $("inpSince").addEventListener("change", renderCheckpoint);
@@ -2185,15 +2778,21 @@
 
       $("btnExportJson").addEventListener("click", () => {
         if (appState.posts.length === 0) return alert("尚無貼文可匯出。");
-        const fn = `taiwanhope_posts_${timeSlug()}.json`;
-        triggerDownload(buildJsonString(appState.posts), fn, "application/json;charset=utf-8");
-        appendLog(`已匯出 JSON：${fn}（共 ${appState.posts.length} 篇）`, "ok");
+        const fn = `taiwanhope_posts_with_comments_${timeSlug()}.json`;
+        triggerDownload(buildJsonString(appState.posts, appState.comments), fn, "application/json;charset=utf-8");
+        appendLog(`已匯出 JSON：${fn}（共 ${appState.posts.length} 篇貼文、${appState.comments.length} 則留言）`, "ok");
       });
       $("btnExportCsv").addEventListener("click", () => {
         if (appState.posts.length === 0) return alert("尚無貼文可匯出。");
         const fn = `taiwanhope_posts_${timeSlug()}.csv`;
         triggerDownload(buildCsvString(appState.posts, $("chkCsvZh").checked), fn, "text/csv;charset=utf-8");
-        appendLog(`已匯出 CSV：${fn}（共 ${appState.posts.length} 篇）`, "ok");
+        appendLog(`已匯出貼文 CSV：${fn}（共 ${appState.posts.length} 篇）`, "ok");
+      });
+      $("btnExportCommentsCsv").addEventListener("click", () => {
+        if (appState.comments.length === 0) return alert("目前尚無已收錄的留言可匯出。請先勾選同步抓取留言或點「補抓已收錄貼文的全部留言」。");
+        const fn = `taiwanhope_comments_${timeSlug()}.csv`;
+        triggerDownload(buildCommentsCsvString(appState.comments, appState.posts, $("chkCsvZh").checked), fn, "text/csv;charset=utf-8");
+        appendLog(`已匯出留言 CSV：${fn}（共 ${appState.comments.length} 則留言）`, "ok");
       });
       $("btnDownloadZip").addEventListener("click", downloadImagesAsZip);
       $("btnExportGallery").addEventListener("click", () => {
@@ -2209,28 +2808,106 @@
         if (s) triggerDownload(s, `download_taiwanhope_images_${timeSlug()}.sh`, "text/x-shellscript;charset=utf-8");
       });
 
+      function parseImportedCsvRows(text) {
+        const clean = String(text || "").replace(/^\uFEFF/, "");
+        const rows = [];
+        let row = [], field = "", inQ = false;
+        for (let i = 0; i < clean.length; i++) {
+          const ch = clean[i];
+          if (inQ) {
+            if (ch === '"') {
+              if (clean[i + 1] === '"') { field += '"'; i++; }
+              else inQ = false;
+            } else field += ch;
+          } else {
+            if (ch === '"') inQ = true;
+            else if (ch === ",") { row.push(field); field = ""; }
+            else if (ch === "\r") { if (clean[i + 1] === "\n") i++; row.push(field); rows.push(row); row = []; field = ""; }
+            else if (ch === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+            else field += ch;
+          }
+        }
+        if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+        const nonEmpty = rows.filter((r) => r.some((c) => String(c).trim() !== ""));
+        if (nonEmpty.length < 2) throw new Error("CSV 缺少資料列。");
+
+        const headers = nonEmpty[0].map((h) => String(h || "").trim().toLowerCase());
+        const findCol = (aliases) => headers.findIndex((h) => aliases.includes(h));
+        const idx = {
+          post_id: findCol(["post_id", "貼文id", "貼文 id", "id"]),
+          published_at: findCol(["published_at", "發布時間", "發佈時間", "created_time"]),
+          permalink_url: findCol(["permalink_url", "原始網址", "貼文網址", "url"]),
+          text: findCol(["text", "貼文文字", "貼文內容", "message"]),
+          image_urls: findCol(["image_urls", "圖片網址"]),
+          video_urls: findCol(["video_urls", "影片網址"]),
+          likes_count: findCol(["likes_count", "按讚數"]),
+          comments_count: findCol(["comments_count", "留言數"]),
+          shares_count: findCol(["shares_count", "分享數"]),
+          collected_at: findCol(["collected_at", "擷取時間"]),
+        };
+        if (idx.post_id === -1) throw new Error("CSV 找不到「貼文ID / post_id」欄位。");
+
+        const toNum = (v) => {
+          const s = String(v ?? "").replace(/,/g, "").trim();
+          if (s === "") return null;
+          const n = Number(s);
+          return Number.isFinite(n) ? Math.round(n) : null;
+        };
+        const toUrls = (v) => String(v || "").split(/\s*\|\s*|\r?\n/).map((x) => x.trim()).filter(Boolean);
+
+        return nonEmpty.slice(1).map((r) => ({
+          post_id: idx.post_id >= 0 ? r[idx.post_id] : "",
+          published_at: idx.published_at >= 0 ? r[idx.published_at] : "",
+          permalink_url: idx.permalink_url >= 0 ? r[idx.permalink_url] : "",
+          text: idx.text >= 0 ? r[idx.text] : "",
+          image_urls: idx.image_urls >= 0 ? toUrls(r[idx.image_urls]) : [],
+          video_urls: idx.video_urls >= 0 ? toUrls(r[idx.video_urls]) : [],
+          likes_count: idx.likes_count >= 0 ? toNum(r[idx.likes_count]) : null,
+          comments_count: idx.comments_count >= 0 ? toNum(r[idx.comments_count]) : null,
+          shares_count: idx.shares_count >= 0 ? toNum(r[idx.shares_count]) : null,
+          collected_at: idx.collected_at >= 0 ? r[idx.collected_at] : "",
+        }));
+      }
+
       $("btnImportJson").addEventListener("click", () => $("fileImportJson").click());
       $("fileImportJson").addEventListener("change", async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         try {
-          const parsed = JSON.parse(await file.text());
-          const arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed.posts) ? parsed.posts : [];
-          let ins = 0, upd = 0, skp = 0;
+          const buf = await file.arrayBuffer();
+          let rawText = new TextDecoder("utf-8", { fatal: false }).decode(buf);
+          if ((rawText.match(/\uFFFD/g) || []).length > 2) {
+            try { rawText = new TextDecoder("big5").decode(buf); } catch {}
+          }
+          const isJson = file.name.toLowerCase().endsWith(".json") || rawText.trimStart().startsWith("{") || rawText.trimStart().startsWith("[");
+          let arr = [];
+          if (isJson) {
+            const parsed = JSON.parse(rawText);
+            arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed.posts) ? parsed.posts : [];
+          } else {
+            arr = parseImportedCsvRows(rawText);
+          }
+
+          let ins = 0, upd = 0, skp = 0, cIns = 0;
           for (const item of arr) {
             const r = await dbUpsertPost(item);
             if (r.action === "inserted") ins++;
             else if (r.action === "updated") upd++;
             else skp++;
+            if (Array.isArray(item.comments) && item.comments.length > 0) {
+              const cr = await dbUpsertCommentsBatch(item.comments.map((c) => ({ ...c, post_id: c.post_id || r.post.post_id })));
+              cIns += cr.inserted + cr.updated;
+            }
           }
           await reloadFromDb();
-          appendLog(`匯入合併完成：新增 ${ins}｜合併 ${upd}｜去重略過 ${skp}`, "ok");
+          appendLog(`匯入「${file.name}」完成：貼文新增 ${ins}｜合併 ${upd}｜去重略過 ${skp}${cIns > 0 ? `｜同時匯入留言 ${cIns} 則` : ""}（可直接點「補抓已收錄貼文的全部留言」）`, "ok");
         } catch (err) {
           alert(`匯入失敗：${err.message}`);
         } finally { e.target.value = ""; }
       });
 
       $("inpSearch").addEventListener("input", (e) => { appState.searchQuery = e.target.value; renderPostsAndKpis(); });
+      $("inpCommentSearch").addEventListener("input", (e) => { appState.commentSearchQuery = e.target.value; renderCommentsList(); });
       $("btnClearLog").addEventListener("click", () => { $("consoleLog").innerHTML = ""; });
 
       document.querySelectorAll(".tab-btn").forEach((btn) => {
